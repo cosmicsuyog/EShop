@@ -23,7 +23,7 @@ function ReviewCard({ review, slug, viewerUserId, onDelete, onHelpful, onReport 
     <p className={expanded || !long ? 'review-body' : 'review-body is-clamped'}>{review.body}</p>
     {long && <button className="review-read-more" type="button" onClick={() => setExpanded((value) => !value)}>{expanded ? 'Show less' : 'Read more'}</button>}
     {(review.helpfulCount ?? 0) > 0 && <p className="review-helpful-count">{review.helpfulCount} people found this helpful</p>}
-    <div className="review-card-actions"><button className={review.viewerHasVoted ? 'is-voted' : ''} type="button" onClick={() => onHelpful(review)}><ThumbsUp aria-hidden="true" /> Helpful</button>{viewerUserId !== review.userId && <button type="button" onClick={() => onReport(review.id)}><Flag aria-hidden="true" /> Report</button>}</div>
+    <div className="review-card-actions"><button aria-pressed={review.viewerHasVoted ?? false} className={review.viewerHasVoted ? 'is-voted' : ''} type="button" onClick={() => onHelpful(review)}><ThumbsUp aria-hidden="true" /> Helpful</button>{viewerUserId !== review.userId && <button type="button" onClick={() => onReport(review.id)}><Flag aria-hidden="true" /> Report</button>}</div>
     {viewerUserId && viewerUserId === review.userId && <div className="review-owner-actions"><Link href={`/product/${encodeURIComponent(slug)}/review`}><Pencil aria-hidden="true" /> Edit</Link><button type="button" onClick={() => { if (window.confirm('Delete your review?')) onDelete(review.id); }}><Trash2 aria-hidden="true" /> Delete</button></div>}
   </article>;
 }

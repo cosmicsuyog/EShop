@@ -1,9 +1,9 @@
 import prisma from '@packages/libs/prisma/index.js';
-import type { Prisma } from '../../../../generated/prisma/index.js';
+import type { Prisma } from '@packages/libs/prisma/index.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '@packages/error-handler/index.js';
 import type { ReviewInput } from '@packages/types/review.schema.js';
 
-const stripMarkup = (value: string) => value.replace(/<[^>]*>/g, '').replace(/[\u0000-\u001f]/g, '').trim();
+const stripMarkup = (value: string) => Array.from(value.replace(/<[^>]*>/g, '')).filter(character => character.charCodeAt(0) >= 32).join('').trim();
 
 export function calculateRatingSummary(ratings: number[]) {
   const distribution = [1, 2, 3, 4, 5].map((rating) => ratings.filter((value) => value === rating).length);
