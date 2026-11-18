@@ -206,13 +206,14 @@ model cartItems {
   id        String   @id @default(auto()) @map("_id") @db.ObjectId
   cartId    String   @db.ObjectId
   productId String   @db.ObjectId
+  variantId String   @default("")
   quantity  Int
   cart      carts    @relation(fields: [cartId], references: [id])
   product   products @relation(fields: [productId], references: [id])
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([cartId, productId])
+  @@unique([cartId, productId, variantId])
   @@index([productId])
 }
 

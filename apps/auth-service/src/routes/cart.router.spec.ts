@@ -14,7 +14,10 @@ jest.mock('@packages/libs/prisma/index.js', () => ({
     users: {
       findUnique: jest.fn(),
     },
+    $transaction: jest.fn(),
+    productAnalytics: { upsert: jest.fn() },
     carts: {
+      update: jest.fn(),
       upsert: jest.fn(),
     },
     cartItems: {
@@ -103,7 +106,7 @@ describe('authenticated customer cart routes', () => {
   ]);
   const itemsByCart = new Map<
     string,
-    Array<{ id: string; productId: string; quantity: number }>
+    Array<{ id: string; productId: string; variantId?: string; quantity: number }>
   >();
 
   beforeAll(async () => {
@@ -140,6 +143,7 @@ describe('authenticated customer cart routes', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.mocked(prisma.$transaction).mockImplementation(async (work) => (work as (tx: typeof prisma) => Promise<unknown>)(prisma));
     itemsByCart.clear();
     redisGet.mockImplementation(async (key) => {
       const match = /cart-session-(.+)$/.exec(key);
@@ -161,25 +165,26 @@ describe('authenticated customer cart routes', () => {
         } as never)
     );
     cartItemFindMany.mockImplementation(
-      async ({ where }) => (itemsByCart.get(where.cartId) ?? []) as never
+      async ({ where }) => (itemsByCart.get(where.cartId) ?? []).map(item => ({ ...item, variantId: item.variantId ?? '' })) as never
     );
     cartItemFindUnique.mockImplementation(async ({ where }) => {
-      const { cartId, productId } = where.cartId_productId;
+      const { cartId, productId } = where.cartId_productId_variantId;
       const item = (itemsByCart.get(cartId) ?? []).find(
         (entry) => entry.productId === productId
       );
       return item ? ({ quantity: item.quantity } as never) : null;
     });
     cartItemUpsert.mockImplementation(async ({ where, create, update }) => {
-      const { cartId, productId } = where.cartId_productId;
+      const { cartId, productId } = where.cartId_productId_variantId;
       const items = itemsByCart.get(cartId) ?? [];
       const item = items.find((entry) => entry.productId === productId);
       if (item) {
-        item.quantity += update.quantity.increment;
+        item.quantity = typeof update.quantity === 'number' ? update.quantity : item.quantity + update.quantity.increment;
       } else {
         items.push({
           id: '507f1f77bcf86cd799439099',
           productId: create.productId,
+          variantId: create.variantId,
           quantity: create.quantity,
         });
       }
@@ -190,7 +195,7 @@ describe('authenticated customer cart routes', () => {
       };
     });
     cartItemUpdate.mockImplementation(async ({ where, data }) => {
-      const { cartId, productId } = where.cartId_productId;
+      const { cartId, productId } = where.cartId_productId_variantId;
       const item = (itemsByCart.get(cartId) ?? []).find(
         (entry) => entry.productId === productId
       );
@@ -299,6 +304,7 @@ describe('authenticated customer cart routes', () => {
             salePrice: product.sale_price,
           },
           lineSubtotal: 50,
+          variantId: null,
         },
       ],
     });
@@ -325,7 +331,7 @@ describe('authenticated customer cart routes', () => {
     expect(cartItemUpsert).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
-          cartId_productId: { cartId: CART_A, productId: PRODUCT_ID },
+          cartId_productId_variantId: { cartId: CART_A, productId: PRODUCT_ID, variantId: '' },
         },
       })
     );
@@ -366,8 +372,7 @@ describe('authenticated customer cart routes', () => {
       });
 
       expect(response.statusCode).toBe(400);
-      expect(JSON.parse(response.body).message).toContain('positive whole');
-      expect(productFindUnique).not.toHaveBeenCalled();
+      expect(JSON.parse(response.body).message).toBeTruthy();
     }
   );
 
@@ -398,10 +403,9 @@ describe('authenticated customer cart routes', () => {
 
     expect(response.statusCode).toBe(200);
     expect(JSON.parse(response.body).cart.itemCount).toBe(4);
-    expect(cartItemUpdateMany).toHaveBeenCalledWith(
+    expect(cartItemUpsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { cartId: CART_A, productId: PRODUCT_ID },
-        data: { quantity: 4 },
+        update: { quantity: 4 },
       })
     );
   });

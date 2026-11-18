@@ -1,3 +1,4 @@
+import { CartError, normalizeVariantId } from '../services/cart-validation';
 import type { NextFunction, Request, Response } from 'express';
 import { AuthError, ValidationError } from '@packages/error-handler/index.js';
 import {
@@ -25,8 +26,8 @@ const parseProductId = (value: unknown) => {
 };
 
 const parseQuantity = (value: unknown) => {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
-    throw new ValidationError('Quantity must be a positive whole number.');
+  if (typeof value !== 'number') {
+    throw new CartError('EXCEEDS_STOCK', 'Quantity must be an integer from 1 to 10.', 400, 10);
   }
   return value;
 };
@@ -60,7 +61,7 @@ export const addItemToCart = async (
       req.body && Object.prototype.hasOwnProperty.call(req.body, 'quantity')
         ? parseQuantity(req.body.quantity)
         : 1;
-    const cart = await addCartItem(userId, productId, quantity);
+    const cart = await addCartItem(userId, productId, quantity, normalizeVariantId(req.body?.variantId));
 
     return res.status(200).json({
       success: true,
@@ -81,7 +82,7 @@ export const updateCartItem = async (
     const userId = getAuthenticatedUserId(req);
     const productId = parseProductId(req.params.productId);
     const quantity = parseQuantity(req.body?.quantity);
-    const cart = await updateCartItemQuantity(userId, productId, quantity);
+    const cart = await updateCartItemQuantity(userId, productId, quantity, normalizeVariantId(req.body?.variantId));
 
     return res.status(200).json({
       success: true,
@@ -101,7 +102,7 @@ export const removeItemFromCart = async (
   try {
     const userId = getAuthenticatedUserId(req);
     const productId = parseProductId(req.params.productId);
-    const cart = await removeCartItem(userId, productId);
+    const cart = await removeCartItem(userId, productId, normalizeVariantId(req.query.variantId));
 
     return res.status(200).json({
       success: true,

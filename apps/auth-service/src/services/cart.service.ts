@@ -1,7 +1,7 @@
+import { CartError, validateCartQuantity } from './cart-validation';
 import prisma from '@packages/libs/prisma/index.js';
 import {
   NotFoundError,
-  ValidationError,
 } from '@packages/error-handler/index.js';
 
 const productSelect = {
@@ -45,22 +45,6 @@ const ensureCart = (userId: string) =>
     select: { id: true },
   });
 
-const getAvailableProduct = async (productId: string) => {
-  const product = await prisma.products.findUnique({
-    where: { id: productId },
-    select: productSelect,
-  });
-
-  if (!product || product.isDeleted || product.status !== 'Active') {
-    throw new NotFoundError('Product is unavailable.');
-  }
-  if (product.stock < 1) {
-    throw new ValidationError('Product is out of stock.');
-  }
-
-  return product;
-};
-
 const serializeCart = async (cartId: string) => {
   const items = await prisma.cartItems.findMany({
     where: { cartId },
@@ -68,6 +52,7 @@ const serializeCart = async (cartId: string) => {
     select: {
       id: true,
       productId: true,
+      variantId: true,
       quantity: true,
     },
   });
@@ -97,6 +82,7 @@ const serializeCart = async (cartId: string) => {
     return {
       id: item.id,
       productId: item.productId,
+      variantId: item.variantId || null,
       quantity: item.quantity,
       available,
       product: product
@@ -133,73 +119,59 @@ const getCartForUser = async (userId: string) => {
 
 export const getCustomerCart = getCartForUser;
 
-export const addCartItem = async (
-  userId: string,
-  productId: string,
-  quantity: number
-) => {
-  const product = await getAvailableProduct(productId);
+/** Serialize writes on the cart document so concurrent adds cannot exceed stock. */
+const mutateQuantity = async (userId: string, productId: string, quantity: number, variantId: string, replace: boolean) => {
   const cart = await ensureCart(userId);
-  const uniqueKey = {
-    cartId_productId: {
-      cartId: cart.id,
-      productId,
-    },
-  };
-  const existingItem = await prisma.cartItems.findUnique({
-    where: uniqueKey,
-    select: { quantity: true },
-  });
-
-  if ((existingItem?.quantity ?? 0) + quantity > product.stock) {
-    throw new ValidationError('Requested quantity exceeds available stock.');
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await prisma.$transaction(async (tx) => {
+        await tx.carts.update({ where: { id: cart.id }, data: { updatedAt: new Date() } });
+        const product = await tx.products.findUnique({ where: { id: productId }, select: {
+          stock: true, status: true, isDeleted: true,
+          shops: { select: { sellers: { select: { email: true } } } },
+        } });
+        if (!product || product.isDeleted || product.status !== 'Active') {
+          throw new CartError('PRODUCT_UNAVAILABLE', 'Product is unavailable.', 404);
+        }
+        const user = await tx.users.findUnique({ where: { id: userId }, select: { email: true } });
+        if (user?.email && user.email.toLowerCase() === product.shops?.sellers?.email.toLowerCase()) {
+          throw new CartError('OWN_PRODUCT', 'You cannot add a product from your own shop.', 403);
+        }
+        const lines = await tx.cartItems.findMany({ where: { cartId: cart.id, productId } });
+        const current = lines.find(line => line.variantId === variantId);
+        if (replace && !current) throw new NotFoundError('Cart item not found.');
+        const others = lines.reduce((total, line) => total + (replace && line.id === current?.id ? 0 : line.quantity), 0);
+        validateCartQuantity(quantity, product.stock, others);
+        await tx.cartItems.upsert({
+          where: { cartId_productId_variantId: { cartId: cart.id, productId, variantId } },
+          create: { cartId: cart.id, productId, variantId, quantity },
+          update: { quantity: replace ? quantity : { increment: quantity } },
+        });
+      });
+      break;
+    } catch (error) {
+      if (attempt < 3 && typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2034') continue;
+      throw error;
+    }
   }
-
-  const item = await prisma.cartItems.upsert({
-    where: uniqueKey,
-    update: { quantity: { increment: quantity } },
-    create: { cartId: cart.id, productId, quantity },
-    select: { quantity: true },
-  });
-
-  if (item.quantity > product.stock) {
-    await prisma.cartItems.update({
-      where: uniqueKey,
-      data: { quantity: { decrement: quantity } },
-    });
-    throw new ValidationError('Requested quantity exceeds available stock.');
-  }
-
   return getCartForUser(userId);
 };
 
-export const updateCartItemQuantity = async (
-  userId: string,
-  productId: string,
-  quantity: number
-) => {
-  const product = await getAvailableProduct(productId);
-  if (quantity > product.stock) {
-    throw new ValidationError('Requested quantity exceeds available stock.');
-  }
-
-  const cart = await ensureCart(userId);
-  const result = await prisma.cartItems.updateMany({
-    where: { cartId: cart.id, productId },
-    data: { quantity },
-  });
-
-  if (result.count === 0) {
-    throw new NotFoundError('Cart item not found.');
-  }
-
-  return getCartForUser(userId);
+export const addCartItem = async (userId: string, productId: string, quantity: number, variantId = '') => {
+  const cart = await mutateQuantity(userId, productId, quantity, variantId, false);
+  try {
+    await prisma.productAnalytics.upsert({ where: { productId }, update: { cartAdds: { increment: quantity } }, create: { productId, cartAdds: quantity } });
+  } catch (error) { console.error('Could not update cart analytics:', error); }
+  return cart;
 };
 
-export const removeCartItem = async (userId: string, productId: string) => {
+export const updateCartItemQuantity = (userId: string, productId: string, quantity: number, variantId = '') =>
+  mutateQuantity(userId, productId, quantity, variantId, true);
+
+export const removeCartItem = async (userId: string, productId: string, variantId = '') => {
   const cart = await ensureCart(userId);
   const result = await prisma.cartItems.deleteMany({
-    where: { cartId: cart.id, productId },
+    where: { cartId: cart.id, productId, variantId },
   });
 
   if (result.count === 0) {
