@@ -14,7 +14,7 @@ These tests use HTTP tests or Playwright Chromium. Provider integrations are moc
 
 ## Run
 
-Install dependencies and ensure .env.local points only to the isolated local database. The Nx wrapper checks the URL before launching tests.
+Install dependencies and ensure the root `.env` points only to the isolated local database. The Nx wrapper checks the URL before launching tests.
 
 ~~~powershell
 npx playwright install chromium
@@ -28,3 +28,6 @@ npx playwright install chromium
 UI E2E targets build and start their Next.js app through Playwright configuration. Reports are generated under the E2E project and ignored by Git.
 
 See the [testing guide](testing-guide.md) for unit, build, lint, and typecheck commands.
+# Local E2E fixtures
+
+Run `node scripts/seed-e2e-fixtures.mjs` only against the local Mongo replica set. It creates idempotent `e2e-*` seller, shop, customer, product and image records. Defaults are `e2e-seller-a@example.test`, `e2e-seller-b@example.test`, `e2e-customer-c@example.test`, and password `local-e2e-password`; override them with `E2E_SELLER_A_EMAIL`, `E2E_SELLER_B_EMAIL`, `E2E_CUSTOMER_EMAIL`, and `E2E_FIXTURE_PASSWORD`. Remove only fixture data with `node scripts/seed-e2e-fixtures.mjs --cleanup`.

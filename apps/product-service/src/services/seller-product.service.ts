@@ -1,6 +1,7 @@
 import prisma from '@packages/libs/prisma/index.js';
 import {
   ConflictError,
+  ForbiddenError,
   NotFoundError,
   ValidationError,
 } from '@packages/error-handler/index.js';
@@ -311,11 +312,14 @@ export const updateSellerProduct = async (
 ) => {
   const id = getProductId(productId);
   const shopId = await getOwnedShopId(sellerId);
-  const current = await prisma.products.findFirst({
-    where: { id, shopId, isDeleted: false },
+  const current = await prisma.products.findUnique({
+    where: { id },
     select: { id: true, slug: true, images: { select: { id: true, file_id: true } } },
   });
   if (!current) throw new NotFoundError('Product not found.');
+  const owned = await prisma.products.findFirst({ where: { id, shopId }, select: { id: true, isDeleted: true } });
+  if (!owned) throw new ForbiddenError('You can only edit products from your own shop.');
+  if (owned.isDeleted) throw new NotFoundError('Product not found.');
 
   const input = getProductInput(body);
   if (input.slug !== current.slug) {
