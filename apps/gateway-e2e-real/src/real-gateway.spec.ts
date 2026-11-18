@@ -37,6 +37,14 @@ describe('real gateway seller product editing', () => {
     expect(product.product).toEqual(expect.objectContaining({ category: 'Beverages', highlights: ['One', 'Two', 'Three'], sale_price: 110, regular_price: 150 }));
     expect(product.product.attributes).toEqual([{ key: 'Volume', value: '500 ml' }]);
   });
+  it('category source returns seeded categories and subcategories used by the breadcrumb', async () => {
+    const categories = await (await fetch(`${gateway}/product/api/categories`)).json();
+    expect(categories.categories).toEqual(expect.arrayContaining(['Beverages', 'Snacks', 'Groceries', 'Electronics', 'Home & Kitchen']));
+    const subcategories = await (await fetch(`${gateway}/product/api/subcategories?category=Beverages`)).json();
+    expect(subcategories.subcategories).toEqual(expect.arrayContaining(['Soft Drinks', 'Juices']));
+    const product = await (await fetch(`${gateway}/product/api/products/${productSlug}`)).json();
+    expect(product.product).toEqual(expect.objectContaining({ category: 'Beverages', subcategory: 'Soft Drinks' }));
+  });
   it('seller B PUT returns 403 for a product owned by seller A', async () => { expect((await put(productId, await sellerB(), payload())).status).toBe(403); });
   it('unauthenticated PUT returns 401', async () => { expect((await put(productId, undefined, payload())).status).toBe(401); });
   it('rejects MRP below sale price with a 400 field error', async () => { const response = await put(productId, await sellerA(), payload({ sale_price: 150, regular_price: 100 })); expect(response.status).toBe(400); expect(await response.text()).toMatch(/price|MRP/i); });
