@@ -212,7 +212,7 @@ export default function CartPage() {
                               disabled={pendingAction !== null}
                               onClick={() =>
                                 void runAction(item.productId, () =>
-                                  removeCartItem(item.productId)
+                                  removeCartItem(item.productId, item.variantId)
                                 )
                               }
                               type="button"

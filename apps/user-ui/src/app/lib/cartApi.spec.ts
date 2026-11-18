@@ -68,7 +68,8 @@ describe('cart API client', () => {
     expect(post).toHaveBeenCalledWith('/api/cart/items', {
       productId: '507f1f77bcf86cd799439011',
       quantity: 2,
-    });
+      variantId: null,
+    }, { redirectOnAuthFailure: false });
   });
 
   it('updates an item quantity using an encoded product ID', async () => {
@@ -77,6 +78,7 @@ describe('cart API client', () => {
     await expect(setCartItemQuantity('product/id', 3)).resolves.toEqual(cart);
     expect(patch).toHaveBeenCalledWith('/api/cart/items/product%2Fid', {
       quantity: 3,
+      variantId: null,
     });
   });
 
@@ -87,7 +89,7 @@ describe('cart API client', () => {
       removeProductFromCart('507f1f77bcf86cd799439011')
     ).resolves.toEqual(cart);
     expect(deleteRequest).toHaveBeenCalledWith(
-      '/api/cart/items/507f1f77bcf86cd799439011'
+      '/api/cart/items/507f1f77bcf86cd799439011', { params: { variantId: null } }
     );
   });
 

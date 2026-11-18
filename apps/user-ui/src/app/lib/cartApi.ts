@@ -12,6 +12,7 @@ export type CartProduct = {
 export type CustomerCartItem = {
   id: string;
   productId: string;
+  variantId?: string | null;
   quantity: number;
   available: boolean;
   product: CartProduct | null;
@@ -90,28 +91,30 @@ export const fetchCustomerCart = async () => {
   return parseCartResponse(data);
 };
 
-export const addProductToCart = async (productId: string, quantity = 1) => {
+export const addProductToCart = async (productId: string, quantity = 1, variantId: string | null = null) => {
   const { data } = await authApi.post<unknown>('/api/cart/items', {
     productId,
+    variantId,
     quantity,
-  });
+  }, { redirectOnAuthFailure: false });
   return parseCartResponse(data);
 };
 
 export const setCartItemQuantity = async (
   productId: string,
-  quantity: number
+  quantity: number,
+  variantId: string | null = null
 ) => {
   const { data } = await authApi.patch<unknown>(
     `/api/cart/items/${encodeURIComponent(productId)}`,
-    { quantity }
+    { quantity, variantId }
   );
   return parseCartResponse(data);
 };
 
-export const removeProductFromCart = async (productId: string) => {
+export const removeProductFromCart = async (productId: string, variantId: string | null = null) => {
   const { data } = await authApi.delete<unknown>(
-    `/api/cart/items/${encodeURIComponent(productId)}`
+    `/api/cart/items/${encodeURIComponent(productId)}`, { params: { variantId } }
   );
   return parseCartResponse(data);
 };

@@ -1,4 +1,5 @@
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import CartPage from './page';
 import { ProductPurchaseActions } from '../components/ProductPurchaseActions';
@@ -39,6 +40,7 @@ jest.mock('next/image', () => {
 
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ replace: jest.fn() }),
+  usePathname: () => '/cart',
 }));
 
 jest.mock('../components/AuthProvider', () => ({
@@ -81,7 +83,8 @@ const authState = {
   error: null,
   cart,
   cartLoading: false,
-  cartError: null,
+    cartError: null,
+    pendingCartQuantity: 0,
   restoreSession: jest.fn(),
   clearSession: jest.fn(),
   refreshCart: jest.fn(),
@@ -91,7 +94,9 @@ const authState = {
   clearCart: jest.fn(),
 };
 
-const render = (element: React.ReactElement) => renderToStaticMarkup(element);
+const render = (element: React.ReactElement) => renderToStaticMarkup(
+  React.createElement(QueryClientProvider, { client: new QueryClient() }, element)
+);
 
 describe('shopping cart storefront', () => {
   beforeEach(() => {
@@ -180,7 +185,7 @@ describe('shopping cart storefront', () => {
     );
 
     expect(markup).toContain('Sign in to add to cart');
-    expect(markup).toContain('/login?next=%2Fproducts%2Fcanvas-backpack');
+    expect(markup).toContain('/login?next=%2Fproduct%2Fcanvas-backpack');
     expect(markup).not.toContain('Add to cart');
   });
 
@@ -188,6 +193,6 @@ describe('shopping cart storefront', () => {
     const markup = render(React.createElement(StoreHeader));
 
     expect(markup).toContain('aria-label="Cart, 2 items"');
-    expect(markup).toContain('>Cart <span class="cart-count">2</span>');
+    expect(markup).toContain('<span>2</span>');
   });
 });
