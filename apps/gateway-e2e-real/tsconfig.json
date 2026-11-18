@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "outDir": "out-tsc/gateway-e2e-real", "types": ["node", "jest"], "lib": ["es2022", "dom"], "noUnusedLocals": false },
+  "include": ["jest.config.ts", "src/**/*.ts"]
+}

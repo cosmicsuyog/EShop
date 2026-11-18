@@ -31,3 +31,5 @@ See the [testing guide](testing-guide.md) for unit, build, lint, and typecheck c
 # Local E2E fixtures
 
 Run `node scripts/seed-e2e-fixtures.mjs` only against the local Mongo replica set. It creates idempotent `e2e-*` seller, shop, customer, product and image records. Defaults are `e2e-seller-a@example.test`, `e2e-seller-b@example.test`, `e2e-customer-c@example.test`, and password `local-e2e-password`; override them with `E2E_SELLER_A_EMAIL`, `E2E_SELLER_B_EMAIL`, `E2E_CUSTOMER_EMAIL`, and `E2E_FIXTURE_PASSWORD`. Remove only fixture data with `node scripts/seed-e2e-fixtures.mjs --cleanup`.
+
+Run the real gateway tests with services running: `node scripts/seed-e2e-fixtures.mjs`, then `npm run test:gateway-e2e-real`. Set `E2E_GATEWAY_URL` to override `http://localhost:8000`. The suite fails clearly if gateway health or the fixture product is missing.

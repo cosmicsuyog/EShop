@@ -1,0 +1,16 @@
+{
+  "name": "@eshop/gateway-e2e-real",
+  "version": "0.0.1",
+  "private": true,
+  "nx": {
+    "name": "gateway-e2e-real",
+    "projectType": "application",
+    "targets": {
+      "test": {
+        "executor": "@nx/jest:jest",
+        "options": { "jestConfig": "apps/gateway-e2e-real/jest.config.ts", "passWithNoTests": false }
+      },
+      "lint": { "executor": "@nx/eslint:lint", "options": { "lintFilePatterns": ["apps/gateway-e2e-real/**/*.ts"] } }
+    }
+  }
+}
