@@ -19,11 +19,14 @@ Shop and account routes require a seller session. The webhook is verified using 
 | Method | Route | Purpose |
 | --- | --- | --- |
 | POST | /product/api/create-product | Create |
+| PUT | /product/api/seller/products/:productId | Update an owned active product |
 | GET | /product/api/get-shop-products | List owned products |
 | DELETE | /product/api/delete-product/:productId | Soft-delete |
 | PUT | /product/api/restore-product/:productId | Restore |
 
 Product and image authorization derives seller identity from verified middleware state. Seller IDs supplied by a client are not used as the ownership authority.
+
+The update payload uses the same validation as create. It supports category, subcategory, brand, descriptions, highlights (up to five), attributes (up to twenty `{ key, value }` pairs), tags, prices, stock, and ordered ImageKit file IDs. MRP must be at least the sale price. Deleted products return 404.
 
 ## Discounts
 
@@ -33,6 +36,6 @@ Product and image authorization derives seller identity from verified middleware
 | GET | /product/api/get-discount-codes | List the authenticated seller's codes |
 | DELETE | /product/api/delete-discount-code/:id | Delete an owned code |
 
-Discount types are percentage and flat. Percentage values are 1–100; flat values must be at least 1. Titles are limited to 100 characters, codes to 2–30 alphanumeric/underscore/hyphen characters, and each seller can create up to eight codes. Codes are globally unique. There is no update route, and the project does not apply discounts during checkout.
+Discount types are percentage and flat. Percentage values are 1–100; flat values must be at least 1. Titles are limited to 100 characters, codes to 2–30 alphanumeric/underscore/hyphen characters, and each seller can create up to eight codes. Codes are globally unique. There is no update route. During checkout, a valid code applies only to products owned by its seller.
 
 See [authentication API](authentication-api.md) and [product API](product-api.md).

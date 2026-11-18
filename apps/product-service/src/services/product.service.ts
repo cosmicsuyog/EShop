@@ -6,6 +6,7 @@ const catalogProductSelect = {
   slug: true,
   category: true,
   subcategory: true,
+  highlights: true,
   short_description: true,
   detailed_description: true,
   video_url: true,
@@ -17,7 +18,11 @@ const catalogProductSelect = {
   sale_price: true,
   regular_price: true,
   rattings: true,
+  ratingAverage: true,
+  ratingCount: true,
+  ratingDistribution: true,
   warranty: true,
+  attributes: true,
   images: {
     select: {
       url: true,
@@ -28,6 +33,30 @@ const catalogProductSelect = {
 
 const catalogProductDetailSelect = {
   ...catalogProductSelect,
+  shops: {
+    select: {
+      id: true,
+      name: true,
+      bio: true,
+      category: true,
+      website: true,
+      address: true,
+      opening_hours: true,
+      sellers: {
+        select: {
+          id: true,
+          name: true,
+          createdAt: true,
+        },
+      },
+    },
+  },
+  reviews: {
+    where: { status: 'PUBLISHED' },
+    orderBy: { createdAt: 'desc' },
+    take: 10,
+    select: { id: true, rating: true, title: true, body: true, displayName: true, verifiedPurchase: true, helpfulCount: true, createdAt: true },
+  },
 } as const;
 
 export const listCatalogProducts = (
@@ -139,15 +168,37 @@ export const toCatalogProductResponse = <
   T extends { images: { url: string }[] }
 >(
   product: T
-) => ({
+): T & Record<string, unknown> => {
+  const rated = product as T & {
+    ratingAverage?: number;
+    ratingCount?: number;
+    ratingDistribution?: number[];
+    reviews?: Array<{ id: string; displayName: string; rating: number; title: string | null; body: string; verifiedPurchase: boolean; helpfulCount: number; createdAt: Date }>;
+  };
+  return {
   ...product,
+  ...(rated.ratingAverage !== undefined ? {
+    rattings: rated.ratingAverage,
+    reviewCount: rated.ratingCount ?? 0,
+    ratingBreakdown: (rated.ratingDistribution ?? [0, 0, 0, 0, 0]).map((count: number, index: number) => ({
+      rating: index + 1,
+      count,
+      percentage: rated.ratingCount ? (count / rated.ratingCount) * 100 : 0,
+    })),
+    reviews: (rated.reviews ?? []).map((review) => ({
+      ...review,
+      authorName: review.displayName,
+      createdAt: review.createdAt.toISOString(),
+    })),
+  } : {}),
   images: product.images
     .filter(({ url }) => isPublicImageUrl(url))
     .map(({ url }) => ({ url })),
-});
+};
+};
 
-export const getCatalogProductBySlug = (slug: string) =>
-  prisma.products.findFirst({
+export const getCatalogProductBySlug = async (slug: string) => {
+  const product = await prisma.products.findFirst({
     where: {
       slug,
       isDeleted: false,
@@ -155,3 +206,16 @@ export const getCatalogProductBySlug = (slug: string) =>
     },
     select: catalogProductDetailSelect,
   });
+  if (product) {
+    try {
+      await prisma.productAnalytics.upsert({
+        where: { productId: product.id },
+        update: { views: { increment: 1 } },
+        create: { productId: product.id, views: 1 },
+      });
+    } catch (error) {
+      console.error('Could not update product view analytics:', error);
+    }
+  }
+  return product;
+};

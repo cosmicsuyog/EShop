@@ -38,6 +38,9 @@ model users {
   orders    orders[]
   addresses addresses[]
   analytics userAnalytics?
+  reviews   Review[]
+  reviewHelpfulVotes ReviewHelpfulVote[]
+  reviewReports ReviewReport[]
 }
 
 enum productStatus {
@@ -145,6 +148,8 @@ model products {
   slug                 String        @unique
   category             String
   subcategory          String
+  highlights           String[] @default([])
+  attributes           Json?
   short_description    String
   detailed_description String
   video_url            String?
@@ -158,6 +163,9 @@ model products {
   sale_price           Float
   regular_price        Float
   rattings             Float         @default(0)
+  ratingAverage        Float         @default(0)
+  ratingCount          Int           @default(0)
+  ratingDistribution   Int[]         @default([])
   warranty             String?
   isDeleted            Boolean       @default(false)
   cashOnDelivery       String?
@@ -170,10 +178,66 @@ model products {
   deletedAt            DateTime?
   cartItems            cartItems[]
   orderItems           orderItems[]
+  reviews              Review[]
 
   @@index([starting_date])
   @@index([category])
   @@index([shopId])
+  @@index([ratingAverage])
+}
+
+enum ReviewStatus {
+  PUBLISHED
+  HIDDEN
+}
+
+model Review {
+  id               String       @id @default(auto()) @map("_id") @db.ObjectId
+  productId        String       @db.ObjectId
+  userId           String       @db.ObjectId
+  rating           Int
+  title            String
+  body             String
+  displayName      String
+  images           String[]     @default([])
+  verifiedPurchase Boolean      @default(false)
+  helpfulCount     Int          @default(0)
+  status           ReviewStatus @default(PUBLISHED)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  product          products     @relation(fields: [productId], references: [id])
+  user             users        @relation(fields: [userId], references: [id])
+  helpfulVotes     ReviewHelpfulVote[]
+  reports          ReviewReport[]
+
+  @@unique([productId, userId])
+  @@index([productId, createdAt])
+  @@index([productId, helpfulCount])
+}
+
+model ReviewHelpfulVote {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  reviewId  String   @db.ObjectId
+  userId    String   @db.ObjectId
+  createdAt DateTime @default(now())
+  review    Review   @relation(fields: [reviewId], references: [id])
+  user      users    @relation(fields: [userId], references: [id])
+
+  @@unique([reviewId, userId])
+}
+
+model ReviewReport {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  reviewId  String   @db.ObjectId
+  userId    String   @db.ObjectId
+  reason    String
+  note      String?
+  createdAt DateTime @default(now())
+  review    Review   @relation(fields: [reviewId], references: [id])
+  user      users    @relation(fields: [userId], references: [id])
+
+  @@unique([reviewId, userId])
+  @@index([reviewId])
 }
 
 model carts {

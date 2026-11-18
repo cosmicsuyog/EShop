@@ -39,6 +39,12 @@ export interface StripeWebhookEvent {
   };
 }
 
+const isStripeAccountResponse = (value: Record<string, unknown>): value is Record<string, unknown> & StripeAccountResponse =>
+  typeof value.id === 'string' &&
+  typeof value.details_submitted === 'boolean' &&
+  typeof value.payouts_enabled === 'boolean' &&
+  typeof value.charges_enabled === 'boolean';
+
 export class StripeService {
   private getSecretKey(): string {
     const key = process.env.STRIPE_SECRET_KEY;
@@ -67,9 +73,18 @@ export class StripeService {
     };
   }
 
-  /**
-   * Create an Express connected account for a seller if not already created.
-   */
+  private getJsonHeaders() {
+    return {
+      Authorization: `Bearer ${this.getSecretKey()}`,
+      'Content-Type': 'application/json',
+      // Accounts v2 is currently exposed through this API version. Keep it
+      // explicit so a Dashboard default-version change cannot silently alter
+      // the account-creation contract.
+      'Stripe-Version': process.env.STRIPE_API_VERSION || '2026-10-28.endive',
+    };
+  }
+
+  /** Create an Accounts v2 Express connected account if not already created. */
   async getOrCreateConnectedAccount(sellerId: string): Promise<{ stripeId: string; created: boolean }> {
     const seller = await prisma.sellers.findUnique({
       where: { id: sellerId },
@@ -90,27 +105,52 @@ export class StripeService {
       return { stripeId: seller.stripeId, created: false };
     }
 
-    const params = new URLSearchParams();
-    params.append('type', 'express');
-    params.append('email', seller.email);
-    // Stripe requires valid 2-letter country code; default to US if not 2 letters
-    const country = (seller.country && seller.country.length === 2)
-      ? seller.country.toUpperCase()
-      : 'US';
-    params.append('country', country);
-    params.append('capabilities[card_payments][requested]', 'true');
-    params.append('capabilities[transfers][requested]', 'true');
-    params.append('business_type', 'individual');
+    const country = (seller.country && /^[A-Za-z]{2}$/.test(seller.country))
+      ? seller.country.toLowerCase()
+      : 'us';
+    const payload = {
+      contact_email: seller.email,
+      display_name: seller.name,
+      identity: {
+        country,
+        entity_type: 'individual',
+      },
+      configuration: {
+        merchant: {
+          capabilities: {
+            card_payments: { requested: true },
+          },
+        },
+      },
+      defaults: {
+        responsibilities: {
+          fees_collector: 'application',
+          losses_collector: 'application',
+        },
+      },
+      dashboard: 'express',
+      include: ['configuration.merchant', 'identity', 'defaults'],
+    };
 
     let response: AxiosResponse<StripeAccountResponse>;
     try {
       response = await axios.post<StripeAccountResponse>(
-        'https://api.stripe.com/v1/accounts',
-        params.toString(),
-        { headers: this.getBaseHeaders() }
+        'https://api.stripe.com/v2/core/accounts',
+        payload,
+        { headers: this.getJsonHeaders() }
       );
     } catch (error: any) {
-      const message = error.response?.data?.error?.message || error.message || 'Stripe account creation failed.';
+      const stripeError = error.response?.data?.error;
+      const message = stripeError?.message || error.message || 'Stripe account creation failed.';
+      const code = stripeError?.code;
+      if (
+        code === 'platform_registration_required' ||
+        code === 'connect_profile_not_submitted' ||
+        code === 'account_create_activation_required' ||
+        message.includes("You can only create new accounts if you've signed up for Connect")
+      ) {
+        throw new ValidationError('Stripe Connect is not enabled for this platform. Complete Connect registration in Stripe Dashboard before connecting sellers.');
+      }
       throw new ValidationError(`Stripe error: ${message}`);
     }
 
@@ -127,10 +167,7 @@ export class StripeService {
   /**
    * Generate a Stripe onboarding AccountLink URL.
    */
-  async createAccountLink(
-    sellerId: string,
-    customUrls?: { refresh_url?: string; return_url?: string }
-  ): Promise<{ url: string; data: StripeAccountLinkResponse }> {
+  async createAccountLink(sellerId: string): Promise<{ url: string; data: StripeAccountLinkResponse }> {
     const { stripeId } = await this.getOrCreateConnectedAccount(sellerId);
 
     const defaultRefreshUrl =
@@ -140,13 +177,10 @@ export class StripeService {
       process.env.STRIPE_RETURN_URL ||
       `${process.env.SELLER_UI_ORIGIN || 'http://localhost:3001'}/dashboard/payments?status=success`;
 
-    const refreshUrl = customUrls?.refresh_url || defaultRefreshUrl;
-    const returnUrl = customUrls?.return_url || defaultReturnUrl;
-
     const params = new URLSearchParams();
     params.append('account', stripeId);
-    params.append('refresh_url', refreshUrl);
-    params.append('return_url', returnUrl);
+    params.append('refresh_url', defaultRefreshUrl);
+    params.append('return_url', defaultReturnUrl);
     params.append('type', 'account_onboarding');
 
     let response: AxiosResponse<StripeAccountLinkResponse>;
@@ -320,10 +354,13 @@ export class StripeService {
   async processWebhookEvent(event: StripeWebhookEvent): Promise<{ handled: boolean; eventType: string }> {
     switch (event.type) {
       case 'account.updated': {
-        const account = event.data.object as StripeAccountResponse;
+        const account = event.data.object;
+        if (!isStripeAccountResponse(account)) {
+          return { handled: false, eventType: event.type };
+        }
         if (account.id) {
           // Find seller by stripeId and verify status
-          const seller = await prisma.sellers.findUnique({
+          const seller = await prisma.sellers.findFirst({
             where: { stripeId: account.id },
             select: { id: true },
           });

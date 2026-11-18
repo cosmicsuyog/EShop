@@ -3,6 +3,9 @@
   "compilerOptions": {
     "outDir": "dist",
     "types": ["node"],
+    "lib": ["es2022", "dom"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
     "rootDir": "../../",
     "tsBuildInfoFile": "dist/tsconfig.app.tsbuildinfo"
   },
@@ -17,6 +20,7 @@
     "jest.config.ts",
     "src/**/*.spec.ts",
     "src/**/*.test.ts",
+    "src/test-setup.ts",
     "eslint.config.js",
     "eslint.config.cjs",
     "eslint.config.mjs"

@@ -8,6 +8,7 @@ import {
   getSellerImageIds,
   validateProductImageIds,
 } from './product-image.service.js';
+import { sanitizeDescription } from '@packages/utils/sanitizeDescription.js';
 
 const sellerProductSelect = {
   id: true,
@@ -15,6 +16,7 @@ const sellerProductSelect = {
   slug: true,
   category: true,
   subcategory: true,
+  highlights: true,
   short_description: true,
   detailed_description: true,
   video_url: true,
@@ -27,6 +29,7 @@ const sellerProductSelect = {
   regular_price: true,
   rattings: true,
   warranty: true,
+  attributes: true,
   isDeleted: true,
   deletedAt: true,
   images: {
@@ -125,6 +128,24 @@ const nonNegativeInteger = (value: unknown, label: string) => {
   return parsed;
 };
 
+type ProductAttribute = { key: string; value: string };
+
+const attributes = (value: unknown): ProductAttribute[] => {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > 20 || !value.every((item) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
+    const { key, value: attributeValue } = item as Record<string, unknown>;
+    return typeof key === 'string' && key.trim().length > 0 && key.trim().length <= 40 &&
+      typeof attributeValue === 'string' && attributeValue.trim().length > 0 && attributeValue.trim().length <= 120;
+  })) {
+    throw new ValidationError('Attributes must contain at most 20 key/value pairs (key 40 chars, value 120 chars).');
+  }
+  return value.map((item) => ({
+    key: (item as ProductAttribute).key.trim(),
+    value: (item as ProductAttribute).value.trim(),
+  }));
+};
+
 const getProductInput = (body: unknown) => {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw new ValidationError('Product details are required.');
@@ -148,27 +169,35 @@ const getProductInput = (body: unknown) => {
     100
   );
 
+  const salePrice = nonNegativeNumber(input.sale_price, 'Sale price');
+  const regularPrice = nonNegativeNumber(input.regular_price, 'Regular price');
+  if (regularPrice < salePrice) {
+    throw new ValidationError('MRP must be greater than or equal to sale price.');
+  }
+
   return {
     title: requiredText(input.title, 'Title', 200),
     slug,
-    short_description: requiredText(
+    short_description: sanitizeDescription(requiredText(
       input.short_description,
       'Short description',
       500
-    ),
-    detailed_description: requiredText(
+    )),
+    detailed_description: sanitizeDescription(requiredText(
       input.detailed_description,
       'Detailed description',
       10_000
-    ),
+    )),
     category: requiredText(input.category, 'Category', 100),
     subcategory: requiredText(input.subcategory, 'Subcategory', 100),
+    highlights: stringList(input.highlights, 'Highlights', 5, 120).map(sanitizeDescription),
+    attributes: attributes(input.attributes),
     tags: stringList(input.tags, 'Tags', 50, 100),
     colors: stringList(input.colors, 'Colors', 50, 100),
     sizes: stringList(input.sizes, 'Sizes', 50, 100),
     stock: nonNegativeInteger(input.stock, 'Stock'),
-    sale_price: nonNegativeNumber(input.sale_price, 'Sale price'),
-    regular_price: nonNegativeNumber(input.regular_price, 'Regular price'),
+    sale_price: salePrice,
+    regular_price: regularPrice,
     ...(videoUrl ? { video_url: videoUrl } : {}),
     ...(brand ? { brand } : {}),
     ...(warranty ? { warranty } : {}),
@@ -248,7 +277,11 @@ export const createSellerProduct = async (sellerId: string, body: unknown) => {
         ...productInput,
         shopId,
         ...(images.length > 0
-          ? { images: { connect: images.map(({ id }) => ({ id })) } }
+          ? {
+              images: {
+                connect: images.map(({ id }: { id: string }) => ({ id })),
+              },
+            }
           : {}),
       },
       select: sellerProductSelect,
@@ -268,6 +301,40 @@ export const listSellerProducts = async (sellerId: string) => {
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     select: sellerProductSelect,
   });
+};
+
+/** Update an active product owned by the authenticated seller. */
+export const updateSellerProduct = async (
+  sellerId: string,
+  productId: string,
+  body: unknown
+) => {
+  const id = getProductId(productId);
+  const shopId = await getOwnedShopId(sellerId);
+  const current = await prisma.products.findFirst({
+    where: { id, shopId, isDeleted: false },
+    select: { id: true, slug: true, images: { select: { id: true, file_id: true } } },
+  });
+  if (!current) throw new NotFoundError('Product not found.');
+
+  const input = getProductInput(body);
+  if (input.slug !== current.slug) {
+    const duplicate = await prisma.products.findFirst({ where: { slug: input.slug, NOT: { id } }, select: { id: true } });
+    if (duplicate) throw new ConflictError('Slug already exists.');
+  }
+  const { imageIds, ...productInput } = input;
+  const images = await getSellerImageIds(sellerId, imageIds);
+  const product = await prisma.products.update({
+    where: { id },
+    data: {
+      ...productInput,
+      images: { set: images.map(({ id: imageId }) => ({ id: imageId })) },
+    },
+    select: sellerProductSelect,
+  });
+  // Existing product images remain owned by the product. Their remote deletion is
+  // deliberately deferred: ImageKit failures must not roll back a valid edit.
+  return product;
 };
 
 export const softDeleteSellerProduct = async (

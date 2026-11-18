@@ -3,6 +3,7 @@ import { AuthError } from '@packages/error-handler/index.js';
 import {
   createSellerProduct as createProduct,
   listSellerProducts,
+  updateSellerProduct as updateProduct,
   restoreSellerProduct as restoreProduct,
   softDeleteSellerProduct,
 } from '../services/seller-product.service.js';
@@ -44,6 +45,15 @@ export const getSellerProducts = async (
       message: 'Products fetched successfully.',
       products,
     });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const updateSellerProduct = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const product = await updateProduct(getSellerId(req), req.params.productId, req.body);
+    return res.status(200).json({ success: true, message: 'Product updated successfully.', product });
   } catch (error) {
     return next(error);
   }
