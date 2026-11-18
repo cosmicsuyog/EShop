@@ -40,4 +40,26 @@ describe('real gateway seller product editing', () => {
   it('seller B PUT returns 403 for a product owned by seller A', async () => { expect((await put(productId, await sellerB(), payload())).status).toBe(403); });
   it('unauthenticated PUT returns 401', async () => { expect((await put(productId, undefined, payload())).status).toBe(401); });
   it('rejects MRP below sale price with a 400 field error', async () => { const response = await put(productId, await sellerA(), payload({ sale_price: 150, regular_price: 100 })); expect(response.status).toBe(400); expect(await response.text()).toMatch(/price|MRP/i); });
+  it('soft-deleted product returns 404 and is restored for cleanup', async () => {
+    const session = await sellerA();
+    expect((await fetch(`${gateway}/product/api/delete-product/${productId}`, { method: 'DELETE', headers: { origin: 'http://localhost:3001', cookie: session.cookie } })).status).toBe(200);
+    expect((await put(productId, session, payload())).status).toBe(404);
+    expect((await fetch(`${gateway}/product/api/restore-product/${productId}`, { method: 'PUT', headers: { origin: 'http://localhost:3001', cookie: session.cookie } })).status).toBe(200);
+  });
+  it('cleans citation markers and mid-word line breaks before public GET', async () => {
+    expect((await put(productId, await sellerA(), payload({ detailed_description: 'Pepsi is refresh\ning. [1, 2]', short_description: 'A clean fixture short description with enough detail.' }))).status).toBe(200);
+    const product = await (await fetch(`${gateway}/product/api/products/${productSlug}`)).json();
+    expect(product.product.detailed_description).toContain('refreshing.');
+    expect(product.product.detailed_description).not.toMatch(/\[\d/);
+  });
+  it.each([
+    ['more than 5 highlights', { highlights: ['1','2','3','4','5','6'] }],
+    ['more than 20 attributes', { attributes: Array.from({ length: 21 }, (_, index) => ({ key: `Key${index}`, value: 'ok' })) }],
+    ['attribute key over 40 characters', { attributes: [{ key: 'k'.repeat(41), value: 'ok' }] }],
+    ['attribute value over 120 characters', { attributes: [{ key: 'Volume', value: 'v'.repeat(121) }] }],
+  ])('rejects %s with 400', async (_name, override) => { expect((await put(productId, await sellerA(), payload(override))).status).toBe(400); });
+  it.skip('ImageKit deletion failure does not fail an edit (boundary mock unavailable through real gateway)', async () => {
+    // ImageKit is an external boundary and cannot be mocked inside a real gateway process.
+    expect(true).toBe(true);
+  });
 });

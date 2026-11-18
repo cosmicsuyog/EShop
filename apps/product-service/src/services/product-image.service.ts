@@ -12,6 +12,13 @@ const MAX_SELLER_IMAGES = 8;
 const IMAGEKIT_UPLOAD_URL = 'https://upload.imagekit.io/api/v1/files/upload';
 const IMAGEKIT_FILE_API_URL = 'https://api.imagekit.io/v1/files';
 
+// MongoDB distinguishes an explicit null from a field that has not been set.
+// Newly uploaded images do not have a productId until product creation, so
+// pending-image queries must support both representations.
+const pendingProductImageFilter = {
+  OR: [{ productId: null }, { productId: { isSet: false } }],
+};
+
 const parseDataImage = (value: unknown) => {
   if (typeof value !== 'string') {
     throw new ValidationError('Image data is required.');
@@ -123,7 +130,7 @@ const uploadToImageKit = async (
   return { fileId, url: imageUrl.toString(), fileName };
 };
 
-const deleteFromImageKit = async (fileId: string) => {
+export const deleteImageKitFile = async (fileId: string) => {
   const authorization = getImageKitAuthorization();
   try {
     const response = await fetch(
@@ -149,7 +156,7 @@ export const uploadSellerProductImage = async (
 ) => {
   const image = parseDataImage(dataUrl);
   const currentCount = await prisma.images.count({
-    where: { sellerId, productId: null, isDeleting: false },
+    where: { sellerId, ...pendingProductImageFilter, isDeleting: false },
   });
   if (currentCount >= MAX_SELLER_IMAGES) {
     throw new ConflictError(`A seller can have at most ${MAX_SELLER_IMAGES} uploaded product images at a time.`);
@@ -166,7 +173,7 @@ export const uploadSellerProductImage = async (
     });
   } catch (error) {
     try {
-      await deleteFromImageKit(uploaded.fileId);
+      await deleteImageKitFile(uploaded.fileId);
     } catch {
       // Keep the database error as the response; cleanup can be retried manually.
     }
@@ -188,7 +195,7 @@ export const deleteSellerProductImage = async (
     where: {
       file_id: fileIdValue,
       sellerId,
-      productId: null,
+      ...pendingProductImageFilter,
       isDeleting: false,
     },
     select: { id: true },
@@ -201,7 +208,7 @@ export const deleteSellerProductImage = async (
     where: {
       id: image.id,
       sellerId,
-      productId: null,
+      ...pendingProductImageFilter,
       isDeleting: false,
     },
     data: { isDeleting: true },
@@ -211,7 +218,7 @@ export const deleteSellerProductImage = async (
   }
 
   try {
-    await deleteFromImageKit(fileIdValue);
+    await deleteImageKitFile(fileIdValue);
     await prisma.images.delete({ where: { id: image.id } });
   } catch (error) {
     await prisma.images.updateMany({
@@ -233,7 +240,7 @@ export const getSellerImageIds = async (
     where: {
       file_id: { in: fileIds },
       sellerId,
-      productId: null,
+      ...pendingProductImageFilter,
       isDeleting: false,
     },
     select: { id: true, file_id: true },

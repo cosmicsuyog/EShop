@@ -8,6 +8,7 @@ import {
 import {
   getSellerImageIds,
   validateProductImageIds,
+  deleteImageKitFile,
 } from './product-image.service.js';
 import { sanitizeDescription } from '@packages/utils/sanitizeDescription.js';
 
@@ -328,6 +329,11 @@ export const updateSellerProduct = async (
   }
   const { imageIds, ...productInput } = input;
   const images = await getSellerImageIds(sellerId, imageIds);
+  const retained = new Set(images.map(({ id: imageId }) => imageId));
+  const removed = current.images.filter(({ id: imageId }) => !retained.has(imageId));
+  await Promise.all(removed.map(async ({ file_id: fileId }) => {
+    try { await deleteImageKitFile(fileId); } catch (error) { console.warn(`ImageKit delete failed for ${fileId}; continuing product update.`, error); }
+  }));
   const product = await prisma.products.update({
     where: { id },
     data: {
