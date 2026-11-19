@@ -17,7 +17,7 @@ import {
   SellerProductInput,
   UploadedSellerProductImage,
 } from '../../../lib/sellerProductApi';
-import { CATALOG_CATEGORIES, findCategory } from '@packages/types/categories.js';
+import { CATALOG_CATEGORIES, findCategory } from '@packages/types/categories';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), {
   ssr: false,

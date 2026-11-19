@@ -10,7 +10,7 @@ import { formatPrice, getDiscountPercent } from '../../lib/productFormatting';
 
 import { StarRating } from '../../components/ProductRatingBreakdown';
 import { ProductReviews } from '../../components/ProductReviews';
-import { findCategory } from '@packages/types/categories.js';
+import { findCategory } from '@packages/types/categories';
 import { ArrowUpRight, Check, Store, ShieldCheck, MessageCircle } from 'lucide-react';
 
 type ProductReview = {

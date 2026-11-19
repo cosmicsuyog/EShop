@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight, Star } from 'lucide-react';
 import { StoreHeader } from './components/StoreHeader';
-import { getCategoryNames, getSubcategoryNames } from '@packages/types/categories.js';
+import { getCategoryNames, getSubcategoryNames } from '@packages/types/categories';
 import ProductImages from './components/ProductImages';
 import { ProductQuickAdd } from './components/ProductQuickAdd';
 import { ProductCardTools } from './components/ProductCardTools';

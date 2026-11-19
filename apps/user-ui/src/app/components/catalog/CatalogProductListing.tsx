@@ -12,7 +12,7 @@ import { ProductQuickAdd } from '../ProductQuickAdd';
 import { StoreHeader } from '../StoreHeader';
 import { CatalogPagination } from './CatalogPagination';
 import { ProductSkeleton } from './ProductSkeleton';
-import { getCategoryNames } from '@packages/types/categories.js';
+import { getCategoryNames } from '@packages/types/categories';
 
 export type CatalogProduct = {
   id: string;
