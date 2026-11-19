@@ -221,7 +221,7 @@ export default function NewSellerProductPage() {
       highlights: values.highlights.split('\n').map(value => value.trim()).filter(Boolean),
       attributes: specifications.filter((item) => item.name.trim() && item.value.trim()).map((item) => ({ key: item.name.trim(), value: item.value.trim() })),
       title: values.title.trim(), slug: values.slug.trim(), short_description: values.short_description.trim(), detailed_description: values.detailed_description.trim(), category: values.category.trim(), subcategory: values.subcategory.trim(), tags: parseList(values.tags), colors: parseList(values.colors), sizes: parseList(values.sizes), stock, sale_price: salePrice, regular_price: regularPrice,
-      ...(optionalValue(values.brand) ? { brand: optionalValue(values.brand) } : {}), ...(optionalValue(values.video_url) ? { video_url: optionalValue(values.video_url) } : {}), ...(optionalValue(values.warranty) ? { warranty: optionalValue(values.warranty) } : {}), ...(optionalValue(values.cash_on_delivery) ? { cash_on_delivery: optionalValue(values.cash_on_delivery) } : {}), ...(images.length > 0 ? { images: images.map(({ fileId }) => ({ fileId })) } : {}),
+      ...(optionalValue(values.brand) ? { brand: optionalValue(values.brand) } : {}), ...(optionalValue(values.video_url) ? { video_url: optionalValue(values.video_url) } : {}), ...(optionalValue(values.warranty) ? { warranty: optionalValue(values.warranty) } : {}), ...(optionalValue(values.cash_on_delivery) ? { cash_on_delivery: optionalValue(values.cash_on_delivery) } : {}), ...(images.length > 0 ? { images: images.map(({ fileId, file_url: url }) => ({ fileId, url })) } : {}),
     };
     setIsSubmitting(true);
     try { if (editProductId) await updateSellerProduct(editProductId, input); else await createSellerProduct(input); router.push('/dashboard/all-products'); }
@@ -250,7 +250,7 @@ export default function NewSellerProductPage() {
             <div className="seller-product-col seller-product-col-image">
               <div className={`seller-image-upload${images.length > 0 ? ' has-image' : ''}`}>
                 {images.length === 0 ? (
-                  <label className="seller-image-dropzone" htmlFor="seller-product-images"><span className="seller-image-edit" aria-hidden="true">✎</span><strong>765 × 850</strong><span>Please choose an image<br />according to the expected ratio</span><small>Product image · up to 8 files</small></label>
+                  <label className="seller-image-dropzone" htmlFor="seller-product-images"><span className="seller-image-edit" aria-hidden="true">✎</span><strong>765 × 850</strong><span>Please choose an image<br />according to the expected ratio</span><small>Product image · up to 8 files</small><em>Add at least one image to publish</em></label>
                 ) : (
                   <div className="seller-image-stage">
                     <img alt="Product upload preview" src={images[0].file_url} />

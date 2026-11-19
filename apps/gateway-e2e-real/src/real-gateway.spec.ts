@@ -5,6 +5,7 @@ const gateway = process.env.E2E_GATEWAY_URL ?? 'http://localhost:8000';
 const password = process.env.E2E_FIXTURE_PASSWORD ?? 'local-e2e-password';
 const productSlug = 'e2e-test-product';
 const prisma = new PrismaClient();
+let fixtureImagePayload: { fileId: string; url: string }[] = [];
 
 type Session = { cookie: string };
 const login = async (path: string, email: string): Promise<Session> => {
@@ -14,15 +15,17 @@ const login = async (path: string, email: string): Promise<Session> => {
 };
 const sellerA = () => login('/api/login-seller', process.env.E2E_SELLER_A_EMAIL ?? 'e2e-seller-a@example.test');
 const sellerB = () => login('/api/login-seller', process.env.E2E_SELLER_B_EMAIL ?? 'e2e-seller-b@example.test');
-const payload = (overrides: Record<string, unknown> = {}) => ({ title: 'E2E Test Product', slug: productSlug, category: 'Beverages', subcategory: 'Soft Drinks', short_description: 'A changed fixture description with enough useful detail.', detailed_description: 'A detailed fixture description for the gateway test.', highlights: ['Fresh highlight', 'Second highlight'], attributes: [{ key: 'Volume', value: '330 ml' }], tags: ['e2e'], colors: [], sizes: [], stock: 10, sale_price: 100, regular_price: 150, images: [], ...overrides });
+const payload = (overrides: Record<string, unknown> = {}) => ({ title: 'E2E Test Product', slug: productSlug, category: 'Beverages', subcategory: 'Soft Drinks', short_description: 'A changed fixture description with enough useful detail.', detailed_description: 'A detailed fixture description for the gateway test.', highlights: ['Fresh highlight', 'Second highlight'], attributes: [{ key: 'Volume', value: '330 ml' }], tags: ['e2e'], colors: [], sizes: [], stock: 10, sale_price: 100, regular_price: 150, images: fixtureImagePayload, ...overrides });
 const put = async (id: string, session: Session | undefined, body: Record<string, unknown>) => fetch(`${gateway}/product/api/seller/products/${id}`, { method: 'PUT', headers: { 'content-type': 'application/json', origin: 'http://localhost:3001', ...(session ? { cookie: session.cookie } : {}) }, body: JSON.stringify(body) });
 const post = async (session: Session, body: Record<string, unknown>) => fetch(`${gateway}/product/api/create-product`, { method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://localhost:3001', cookie: session.cookie }, body: JSON.stringify(body) });
 
 beforeAll(async () => {
   const health = await fetch(`${gateway}/gateway-health`);
   if (!health.ok) throw new Error(`Gateway is unavailable at ${gateway}; start local services.`);
-  const product = await prisma.products.findUnique({ where: { slug: productSlug }, select: { id: true, shopId: true, isDeleted: true } });
+  const product = await prisma.products.findUnique({ where: { slug: productSlug }, select: { id: true, shopId: true, isDeleted: true, images: { select: { file_id: true, url: true } } } });
   if (!product) throw new Error('E2E fixture product is missing; run node scripts/seed-e2e-fixtures.mjs');
+  fixtureImagePayload = product.images.map(({ file_id: fileId, url }) => ({ fileId, url }));
+  if (fixtureImagePayload.length === 0) throw new Error('E2E fixture product has no images; run node scripts/seed-e2e-fixtures.mjs to restore valid ImageKit fixtures.');
 });
 afterAll(async () => { await prisma.$disconnect(); });
 

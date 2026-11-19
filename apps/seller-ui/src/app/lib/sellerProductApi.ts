@@ -44,7 +44,7 @@ export type SellerProductInput = {
   video_url?: string;
   warranty?: string;
   cash_on_delivery?: string;
-  images?: { fileId: string }[];
+  images?: { fileId: string; url: string }[];
   attributes?: { key: string; value: string }[];
 };
 

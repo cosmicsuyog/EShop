@@ -1046,4 +1046,14 @@ describe('product catalog routes', () => {
       select: { id: true, file_id: true },
     });
   });
+
+  it('rejects an external image URL on create with 400', async () => {
+    const token = authenticateSeller();
+    const response = await sendRequest('POST', '/api/create-product', {
+      ...productInput,
+      images: [{ fileId: 'imagekit-file_external', url: 'https://images.unsplash.com/photo-1.jpg' }],
+    }, token);
+    expect(response.statusCode).toBe(400);
+    expect(findUploadedImages).not.toHaveBeenCalled();
+  });
 });

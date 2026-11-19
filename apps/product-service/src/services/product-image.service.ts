@@ -11,6 +11,25 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_SELLER_IMAGES = 8;
 const IMAGEKIT_UPLOAD_URL = 'https://upload.imagekit.io/api/v1/files/upload';
 const IMAGEKIT_FILE_API_URL = 'https://api.imagekit.io/v1/files';
+const configuredImageKitEndpoint = () => {
+  const primary = process.env.IMAGEKIT_URL_ENDPOINT ?? 'https://ik.imagekit.io/uqyhcdusj';
+  const testEndpoint = process.env.NODE_ENV === 'test' ? process.env.E2E_IMAGEKIT_URL_ENDPOINT : undefined;
+  return [primary, testEndpoint].filter(Boolean).map((value) => String(value).replace(/\/+$/, ''));
+};
+
+const isConfiguredImageKitUrl = (value: string) => {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:') return false;
+    return configuredImageKitEndpoint().some((endpoint) => {
+      const base = new URL(endpoint);
+      return url.hostname === base.hostname &&
+        url.pathname.startsWith(`${base.pathname.replace(/\/+$/, '')}/`);
+    });
+  } catch {
+    return false;
+  }
+};
 
 // MongoDB distinguishes an explicit null from a field that has not been set.
 // Newly uploaded images do not have a productId until product creation, so
@@ -233,14 +252,17 @@ export const deleteSellerProductImage = async (
 
 export const getSellerImageIds = async (
   sellerId: string,
-  fileIds: string[]
+  fileIds: string[],
+  productId?: string
 ) => {
   if (fileIds.length === 0) return [];
   const images = await prisma.images.findMany({
     where: {
       file_id: { in: fileIds },
       sellerId,
-      ...pendingProductImageFilter,
+      ...(productId
+        ? { OR: [...pendingProductImageFilter.OR, { productId }] }
+        : pendingProductImageFilter),
       isDeleting: false,
     },
     select: { id: true, file_id: true },
@@ -263,10 +285,11 @@ export const validateProductImageIds = (value: unknown) => {
         !Array.isArray(image) &&
         'fileId' in image &&
         typeof image.fileId === 'string' &&
-        /^[A-Za-z0-9_-]{1,200}$/.test(image.fileId)
+        /^[A-Za-z0-9_-]{1,200}$/.test(image.fileId) &&
+        (!('url' in image) || (typeof image.url === 'string' && isConfiguredImageKitUrl(image.url)))
     )
   ) {
-    throw new ValidationError(`Images must contain at most ${MAX_SELLER_IMAGES} uploaded image IDs.`);
+    throw new ValidationError(`Images must contain at most ${MAX_SELLER_IMAGES} valid ImageKit uploads.`);
   }
 
   const fileIds = value.map((image) => (image as { fileId: string }).fileId);
