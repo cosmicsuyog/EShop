@@ -133,6 +133,17 @@ const nonNegativeInteger = (value: unknown, label: string) => {
 
 type ProductAttribute = { key: string; value: string };
 
+// Curated, royalty-free Unsplash images keep new products from appearing as empty
+// letter cards when a seller has not uploaded a photo yet. Sellers can replace
+// this image later through the normal ImageKit upload flow.
+const DEFAULT_PRODUCT_IMAGES: Record<string, string> = {
+  Beverages: 'https://images.unsplash.com/photo-1544145945-f90425340c7e?w=1200&q=85',
+  Electronics: 'https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=1200&q=85',
+  Groceries: 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=1200&q=85',
+  Snacks: 'https://images.unsplash.com/photo-1621939514649-280e2aa1f44?w=1200&q=85',
+  'Home & Kitchen': 'https://images.unsplash.com/photo-1556911220-bff31c812dba?w=1200&q=85',
+};
+
 const attributes = (value: unknown): ProductAttribute[] => {
   if (value === undefined) return [];
   if (!Array.isArray(value) || value.length > 20 || !value.every((item) => {
@@ -281,17 +292,21 @@ export const createSellerProduct = async (sellerId: string, body: unknown) => {
 
   try {
     const images = await getSellerImageIds(sellerId, imageIds);
+    const defaultImage = DEFAULT_PRODUCT_IMAGES[productInput.category] ??
+      'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=1200&q=85';
     return await prisma.products.create({
       data: {
         ...productInput,
         shopId,
-        ...(images.length > 0
-          ? {
-              images: {
-                connect: images.map(({ id }: { id: string }) => ({ id })),
+        images: images.length > 0
+          ? { connect: images.map(({ id }: { id: string }) => ({ id })) }
+          : {
+              create: {
+                file_id: `default-product-${input.slug}`,
+                url: defaultImage,
+                sellerId,
               },
-            }
-          : {}),
+            },
       },
       select: sellerProductSelect,
     });
