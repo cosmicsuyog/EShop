@@ -367,61 +367,25 @@ describe('product catalog routes', () => {
     expect(findFirst).not.toHaveBeenCalled();
   });
 
-  it('returns distinct active catalog categories in alphabetical order', async () => {
-    findMany.mockResolvedValue([
-      { category: 'Accessories' },
-      { category: 'Home' },
-    ] as never);
-
+  it('returns the shared catalog taxonomy categories', async () => {
     const response = await getProducts('/api/categories');
 
     expect(response.statusCode).toBe(200);
     expect(JSON.parse(response.body)).toEqual({
       success: true,
       message: 'Categories fetched successfully!',
-      categories: ['Accessories', 'Home'],
-    });
-    expect(findMany).toHaveBeenCalledWith({
-      where: {
-        isDeleted: false,
-        status: 'Active',
-      },
-      distinct: ['category'],
-      orderBy: {
-        category: 'asc',
-      },
-      select: {
-        category: true,
-      },
+      categories: ['Beverages', 'Snacks', 'Groceries', 'Electronics', 'Home & Kitchen', 'Accessories', 'Kitchen', 'Personal Care', 'Home & Living', 'Fashion', 'Sports & Fitness'],
     });
   });
 
-  it('returns an empty category list when no active products exist', async () => {
-    findMany.mockResolvedValue([]);
-
+  it('returns categories even when no product rows exist', async () => {
     const response = await getProducts('/api/categories');
 
     expect(response.statusCode).toBe(200);
-    expect(JSON.parse(response.body).categories).toEqual([]);
+    expect(JSON.parse(response.body).categories).toContain('Electronics');
   });
 
-  it('forwards category lookup errors to the error middleware', async () => {
-    findMany.mockRejectedValue(new Error('database unavailable'));
-
-    const response = await getProducts('/api/categories');
-
-    expect(response.statusCode).toBe(500);
-    expect(JSON.parse(response.body)).toEqual({
-      error: 'Something wen wrong,please try again!',
-    });
-  });
-
-  it('returns distinct active subcategories for a category', async () => {
-    findMany.mockResolvedValue([
-      { subcategory: 'Backpacks' },
-      { subcategory: 'Totes' },
-    ] as never);
-
+  it('returns shared subcategories for a category', async () => {
     const response = await getProducts(
       '/api/subcategories?category=Accessories'
     );
@@ -430,33 +394,17 @@ describe('product catalog routes', () => {
     expect(JSON.parse(response.body)).toEqual({
       success: true,
       message: 'Subcategories fetched successfully!',
-      subcategories: ['Backpacks', 'Totes'],
-    });
-    expect(findMany).toHaveBeenCalledWith({
-      where: {
-        isDeleted: false,
-        status: 'Active',
-        category: 'Accessories',
-      },
-      distinct: ['subcategory'],
-      orderBy: {
-        subcategory: 'asc',
-      },
-      select: {
-        subcategory: true,
-      },
+      subcategories: ['Bags'],
     });
   });
 
-  it('returns an empty subcategory list when a category has no active products', async () => {
-    findMany.mockResolvedValue([]);
-
+  it('returns taxonomy subcategories when no product uses the category', async () => {
     const response = await getProducts(
       '/api/subcategories?category=Accessories'
     );
 
     expect(response.statusCode).toBe(200);
-    expect(JSON.parse(response.body).subcategories).toEqual([]);
+    expect(JSON.parse(response.body).subcategories).toEqual(['Bags']);
   });
 
   it.each([
@@ -472,19 +420,6 @@ describe('product catalog routes', () => {
     expect(response.statusCode).toBe(400);
     expect(JSON.parse(response.body).message).toContain('Category must be');
     expect(findMany).not.toHaveBeenCalled();
-  });
-
-  it('forwards subcategory lookup errors to the error middleware', async () => {
-    findMany.mockRejectedValue(new Error('database unavailable'));
-
-    const response = await getProducts(
-      '/api/subcategories?category=Accessories'
-    );
-
-    expect(response.statusCode).toBe(500);
-    expect(JSON.parse(response.body)).toEqual({
-      error: 'Something wen wrong,please try again!',
-    });
   });
 
   it('returns the active catalog products', async () => {
@@ -944,7 +879,7 @@ describe('product catalog routes', () => {
 
     expect(response.statusCode).toBe(500);
     expect(JSON.parse(response.body)).toEqual({
-      error: 'Something wen wrong,please try again!',
+      error: 'Something went wrong. Please try again.',
     });
   });
 
@@ -1049,7 +984,7 @@ describe('product catalog routes', () => {
 
     expect(response.statusCode).toBe(500);
     expect(JSON.parse(response.body)).toEqual({
-      error: 'Something wen wrong,please try again!',
+      error: 'Something went wrong. Please try again.',
     });
   });
 
@@ -1075,7 +1010,7 @@ describe('product catalog routes', () => {
       where: {
         file_id: 'imagekit-file_123',
         sellerId: '507f1f77bcf86cd799439001',
-        productId: null,
+        OR: [{ productId: null }, { productId: { isSet: false } }],
         isDeleting: false,
       },
       select: { id: true },
@@ -1105,7 +1040,7 @@ describe('product catalog routes', () => {
       where: {
         file_id: { in: ['imagekit-file_owned-by-someone-else'] },
         sellerId: '507f1f77bcf86cd799439001',
-        productId: null,
+        OR: [{ productId: null }, { productId: { isSet: false } }],
         isDeleting: false,
       },
       select: { id: true, file_id: true },

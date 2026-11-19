@@ -1,5 +1,7 @@
 import Link from 'next/link';
+import { ArrowRight, Star } from 'lucide-react';
 import { StoreHeader } from './components/StoreHeader';
+import { getCategoryNames, getSubcategoryNames } from '@packages/types/categories.js';
 import ProductImages from './components/ProductImages';
 import { ProductQuickAdd } from './components/ProductQuickAdd';
 import { ProductCardTools } from './components/ProductCardTools';
@@ -257,7 +259,7 @@ async function loadCategories(): Promise<{
     return { categories: payload.categories, error: false };
   } catch (error) {
     console.error('Unable to load product categories.', error);
-    return { categories: [], error: true };
+    return { categories: getCategoryNames(), error: true };
   }
 }
 
@@ -286,7 +288,7 @@ async function loadSubcategories(category: string | undefined): Promise<{
     return { subcategories: payload.subcategories, error: false };
   } catch (error) {
     console.error('Unable to load product subcategories.', error);
-    return { subcategories: [], error: true };
+    return { subcategories: getSubcategoryNames(category), error: true };
   }
 }
 
@@ -378,7 +380,7 @@ export default async function Index({
           </p>
           <div className="catalog-hero-actions">
             <a className="hero-primary-link" href="#catalog">
-              Explore the collection <span aria-hidden="true">→</span>
+              Explore the collection <ArrowRight aria-hidden="true" className="catalog-inline-icon" />
             </a>
             <a
               className="hero-secondary-link"
@@ -405,7 +407,7 @@ export default async function Index({
             <article className="hero-feature-card">
               <Link
                 className="hero-feature-image"
-                href={`/products/${encodeURIComponent(products[0].slug)}`}
+                href={`/product/${encodeURIComponent(products[0].slug)}`}
                 aria-label={`View ${products[0].title}`}
               >
                 <ProductImages
@@ -418,7 +420,7 @@ export default async function Index({
               <div className="hero-feature-content">
                 <p>Fresh from the catalog</p>
                 <h2>
-                  <Link href={`/products/${encodeURIComponent(products[0].slug)}`}>
+                  <Link href={`/product/${encodeURIComponent(products[0].slug)}`}>
                     {products[0].title}
                   </Link>
                 </h2>
@@ -580,7 +582,7 @@ export default async function Index({
                 <article className="product-card" key={product.slug}>
                   <Link
                     className="product-card-link"
-                    href={`/products/${encodeURIComponent(product.slug)}`}
+                    href={`/product/${encodeURIComponent(product.slug)}`}
                   >
                   <div className="product-card-art">
                     <ProductCardTools productId={product.id} slug={product.slug} title={product.title} />
@@ -618,11 +620,8 @@ export default async function Index({
                           <del>{formatPrice(product.regular_price)}</del>
                         )}
                       </div>
-                      <span
-                        className="product-rating"
-                        aria-label={`${product.rattings} out of 5 stars`}
-                      >
-                        ★ {product.rattings.toFixed(1)}
+                      <span className="product-rating" aria-label={`${product.rattings} out of 5 stars`}>
+                        <Star aria-hidden="true" className="product-rating-icon is-filled" /> {product.rattings.toFixed(1)}
                       </span>
                     </div>
                     {product.brand && (

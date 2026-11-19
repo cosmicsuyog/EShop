@@ -1,4 +1,5 @@
 import prisma from '@packages/libs/prisma/index.js';
+import { getCategoryNames, getSubcategoryNames } from '@packages/types/categories.js';
 
 const catalogProductSelect = {
   id: true,
@@ -115,36 +116,11 @@ export const listCatalogProducts = (
   ]);
 };
 
-export const listCatalogCategories = () =>
-  prisma.products.findMany({
-    where: {
-      isDeleted: false,
-      status: 'Active',
-    },
-    distinct: ['category'],
-    orderBy: {
-      category: 'asc',
-    },
-    select: {
-      category: true,
-    },
-  });
+export const listCatalogCategories = async () =>
+  getCategoryNames().map((category) => ({ category }));
 
-export const listCatalogSubcategories = (category: string) =>
-  prisma.products.findMany({
-    where: {
-      isDeleted: false,
-      status: 'Active',
-      category,
-    },
-    distinct: ['subcategory'],
-    orderBy: {
-      subcategory: 'asc',
-    },
-    select: {
-      subcategory: true,
-    },
-  });
+export const listCatalogSubcategories = async (category: string) =>
+  getSubcategoryNames(category).map((subcategory) => ({ subcategory }));
 
 const isPublicImageUrl = (value: unknown): value is string => {
   if (typeof value !== 'string') {

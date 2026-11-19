@@ -16,6 +16,7 @@ const sellerA = () => login('/api/login-seller', process.env.E2E_SELLER_A_EMAIL 
 const sellerB = () => login('/api/login-seller', process.env.E2E_SELLER_B_EMAIL ?? 'e2e-seller-b@example.test');
 const payload = (overrides: Record<string, unknown> = {}) => ({ title: 'E2E Test Product', slug: productSlug, category: 'Beverages', subcategory: 'Soft Drinks', short_description: 'A changed fixture description with enough useful detail.', detailed_description: 'A detailed fixture description for the gateway test.', highlights: ['Fresh highlight', 'Second highlight'], attributes: [{ key: 'Volume', value: '330 ml' }], tags: ['e2e'], colors: [], sizes: [], stock: 10, sale_price: 100, regular_price: 150, images: [], ...overrides });
 const put = async (id: string, session: Session | undefined, body: Record<string, unknown>) => fetch(`${gateway}/product/api/seller/products/${id}`, { method: 'PUT', headers: { 'content-type': 'application/json', origin: 'http://localhost:3001', ...(session ? { cookie: session.cookie } : {}) }, body: JSON.stringify(body) });
+const post = async (session: Session, body: Record<string, unknown>) => fetch(`${gateway}/product/api/create-product`, { method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://localhost:3001', cookie: session.cookie }, body: JSON.stringify(body) });
 
 beforeAll(async () => {
   const health = await fetch(`${gateway}/gateway-health`);
@@ -37,13 +38,25 @@ describe('real gateway seller product editing', () => {
     expect(product.product).toEqual(expect.objectContaining({ category: 'Beverages', highlights: ['One', 'Two', 'Three'], sale_price: 110, regular_price: 150 }));
     expect(product.product.attributes).toEqual([{ key: 'Volume', value: '500 ml' }]);
   });
-  it('category source returns seeded categories and subcategories used by the breadcrumb', async () => {
+  it('category source returns shared taxonomy even when no product uses it', async () => {
     const categories = await (await fetch(`${gateway}/product/api/categories`)).json();
-    expect(categories.categories).toEqual(expect.arrayContaining(['Beverages', 'Snacks', 'Groceries', 'Electronics', 'Home & Kitchen']));
+    expect(categories.categories).toEqual(['Beverages', 'Snacks', 'Groceries', 'Electronics', 'Home & Kitchen', 'Accessories', 'Kitchen', 'Personal Care', 'Home & Living', 'Fashion', 'Sports & Fitness']);
     const subcategories = await (await fetch(`${gateway}/product/api/subcategories?category=Beverages`)).json();
     expect(subcategories.subcategories).toEqual(expect.arrayContaining(['Soft Drinks', 'Juices']));
+    const electronics = await (await fetch(`${gateway}/product/api/subcategories?category=Electronics`)).json();
+    expect(electronics.subcategories).toContain('Accessories');
     const product = await (await fetch(`${gateway}/product/api/products/${productSlug}`)).json();
     expect(product.product).toEqual(expect.objectContaining({ category: 'Beverages', subcategory: 'Soft Drinks' }));
+  });
+  it('rejects unknown category paths on edit with a 400 field error', async () => {
+    const response = await put(productId, await sellerA(), payload({ category: 'Unknown category', subcategory: 'Unknown subcategory' }));
+    expect(response.status).toBe(400);
+    expect(await response.text()).toMatch(/categor/i);
+  });
+  it('rejects unknown category paths on create with a 400 field error', async () => {
+    const response = await post(await sellerA(), payload({ slug: 'e2e-unknown-category', category: 'Unknown category', subcategory: 'Unknown subcategory' }));
+    expect(response.status).toBe(400);
+    expect(await response.text()).toMatch(/categor/i);
   });
   it('seller B PUT returns 403 for a product owned by seller A', async () => { expect((await put(productId, await sellerB(), payload())).status).toBe(403); });
   it('unauthenticated PUT returns 401', async () => { expect((await put(productId, undefined, payload())).status).toBe(401); });

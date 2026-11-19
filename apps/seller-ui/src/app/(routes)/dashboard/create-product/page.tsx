@@ -17,6 +17,7 @@ import {
   SellerProductInput,
   UploadedSellerProductImage,
 } from '../../../lib/sellerProductApi';
+import { CATALOG_CATEGORIES, findCategory } from '@packages/types/categories.js';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), {
   ssr: false,
@@ -41,16 +42,7 @@ type CustomProperty = { label: string; values: string[]; draftValue: string };
 type ProductSpecification = { name: string; value: string };
 type ImageEnhancement = 'original' | 'remove-bg' | 'drop-shadow' | 'retouch' | 'upscale';
 
-const fallbackCategories = ['Beverages', 'Electronics', 'Fashion', 'Groceries', 'Home & Kitchen', 'Snacks', 'Sports & Fitness'];
-const fallbackSubcategories: Record<string, string[]> = {
-  Electronics: ['Mobiles', 'Laptops', 'Accessories', 'Gaming'],
-  Beverages: ['Soft Drinks', 'Juices'],
-  Snacks: ['Chips'],
-  Groceries: ['Staples'],
-  Fashion: ['Men', 'Women', 'Kids', 'Footwear'],
-  'Home & Kitchen': ['Furniture', 'Kitchen', 'Decor', 'Appliances'],
-  'Sports & Fitness': ['Fitness', 'Outdoor', 'Team Sports', 'Accessories'],
-};
+const fallbackCategories = CATALOG_CATEGORIES.map((category) => category.name);
 const colorPresets = [
   { name: 'White', value: '#ffffff' }, { name: 'Red', value: '#ef233c' },
   { name: 'Green', value: '#22c55e' }, { name: 'Blue', value: '#315bea' },
@@ -132,7 +124,7 @@ export default function NewSellerProductPage() {
   useEffect(() => {
     if (!values.category) { setSubcategories([]); return; }
     let active = true;
-    setSubcategories(fallbackSubcategories[values.category] ?? []);
+    setSubcategories(findCategory(values.category)?.subcategories.slice() ?? []);
     void getProductSubcategories(values.category).then((items) => {
       if (active && items.length > 0) setSubcategories(items);
     }).catch(() => undefined);
@@ -313,6 +305,9 @@ export default function NewSellerProductPage() {
               <div className="seller-product-field seller-product-field-colors"><span className="seller-product-label">Colors</span><div className="seller-color-picker" role="group" aria-label="Product colors">{colorPresets.map((color) => { const selected = parseList(values.colors).includes(color.name); return <button aria-label={`Select ${color.name}`} aria-pressed={selected} className={`seller-color-swatch${selected ? ' is-selected' : ''}`} key={color.name} onClick={() => toggleColor(color.name)} style={{ backgroundColor: color.value }} title={color.name} type="button" />; })}<label className="seller-color-custom" aria-label="Add custom color" title="Add custom color"><span aria-hidden="true">+</span><input aria-label="Choose custom color" onChange={addCustomColor} type="color" /></label></div><span className="seller-product-field-hint">Choose one or more colors.</span></div>
               <div className="seller-product-field seller-custom-specifications">
                 <span className="seller-product-label">Custom Specifications</span>
+                {(findCategory(values.category)?.attributeSuggestions.length ?? 0) > 0 && (
+                  <p className="seller-field-hint">Suggested for {values.category}: {findCategory(values.category)?.attributeSuggestions.join(', ')}</p>
+                )}
                 {specifications.map((specification, index) => (
                   <div className="seller-specification-row" key={`specification-${index}`}>
                     <label>

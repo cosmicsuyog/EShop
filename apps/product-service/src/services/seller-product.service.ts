@@ -11,6 +11,7 @@ import {
   deleteImageKitFile,
 } from './product-image.service.js';
 import { sanitizeDescription } from '@packages/utils/sanitizeDescription.js';
+import { isValidCategoryPath } from '@packages/types/categories.js';
 
 const sellerProductSelect = {
   id: true,
@@ -177,6 +178,12 @@ const getProductInput = (body: unknown) => {
     throw new ValidationError('MRP must be greater than or equal to sale price.');
   }
 
+  const category = requiredText(input.category, 'Category', 100);
+  const subcategory = requiredText(input.subcategory, 'Subcategory', 100);
+  if (!isValidCategoryPath(category, subcategory)) {
+    throw new ValidationError('Category and subcategory must be selected from the catalog taxonomy.');
+  }
+
   return {
     title: requiredText(input.title, 'Title', 200),
     slug,
@@ -190,8 +197,8 @@ const getProductInput = (body: unknown) => {
       'Detailed description',
       10_000
     )),
-    category: requiredText(input.category, 'Category', 100),
-    subcategory: requiredText(input.subcategory, 'Subcategory', 100),
+    category,
+    subcategory,
     highlights: stringList(input.highlights, 'Highlights', 5, 120).map(sanitizeDescription),
     attributes: attributes(input.attributes),
     tags: stringList(input.tags, 'Tags', 50, 100),
