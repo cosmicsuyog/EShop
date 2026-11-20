@@ -1,6 +1,5 @@
 import { test, expect, request } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-// @ts-expect-error Local test fixture helper is an ES module.
 import { fixtures } from '../../../scripts/phase5b-fixtures.mjs';
 import { PrismaClient } from '../../../generated/prisma';
 
@@ -12,8 +11,8 @@ test('real gateway review authorization, idempotency, reports and limiter scopes
 test('real cart stock, quantity, own-product, availability and variant merge', async () => {
   const data = await fixtures();
   const db = new PrismaClient();
-  const api = await request.newContext({ baseURL: 'http://localhost:8000' });
-  const owner = await request.newContext({ baseURL: 'http://localhost:8000' });
+  const api = await request.newContext({ baseURL: 'http://localhost:8000', extraHTTPHeaders: { Origin: 'http://localhost:3000' } });
+  const owner = await request.newContext({ baseURL: 'http://localhost:8000', extraHTTPHeaders: { Origin: 'http://localhost:3000' } });
   try {
     for (const [context, user] of [[api, data.users[13]], [owner, data.users[15]]] as const) {
       expect((await context.post('/api/login-user', { data: { email: user.email, password: data.password } })).status()).toBe(200);

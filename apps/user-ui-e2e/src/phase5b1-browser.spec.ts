@@ -1,23 +1,22 @@
 import { test, expect, request } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
-// @ts-expect-error Local test fixture helper is an ES module.
 import { fixtures } from '../../../scripts/phase5b-fixtures.mjs';
 import { PrismaClient } from '../../../generated/prisma';
 
 test('real customer: cart badge, helpful, report, filters, pagination and review CRUD', async ({ page, context }) => {
   const data = await fixtures();
   const db = new PrismaClient();
-  const product = await db.products.findUniqueOrThrow({ where: { slug: 'pepsi-coke' } });
+  const product = await db.products.findUniqueOrThrow({ where: { id: data.productId, isTestData: true } });
   const path = `/product/api/products/${product.id}/reviews`;
   const payload = { rating: 5, title: 'Phase 5B1 customer review', body: 'A detailed customer experience for local browser verification.', displayName: 'Browser test customer', images: [] };
-  const api = await request.newContext({ baseURL: 'http://localhost:8000' });
+  const api = await request.newContext({ baseURL: 'http://localhost:8000', extraHTTPHeaders: { Origin: 'http://localhost:3000' } });
   const failures: string[] = [];
   page.on('response', response => { if (response.url().includes('/product/api/') && response.status() >= 400) failures.push(`${response.status()} ${response.request().method()} ${response.url()}`); });
   await mkdir('test-output/phase5b1', { recursive: true });
   try {
     // Only dedicated fixture users are seeded; existing customer reviews are preserved.
     for (const user of data.users.slice(0, 12)) {
-      const seed = await request.newContext({ baseURL: 'http://localhost:8000' });
+      const seed = await request.newContext({ baseURL: 'http://localhost:8000', extraHTTPHeaders: { Origin: 'http://localhost:3000' } });
       expect((await seed.post('/api/login-user', { data: { email: user.email, password: data.password } })).status()).toBe(200);
       const own = (await (await seed.get(path)).json()).myReview;
       if (own) expect((await seed.delete(`/product/api/reviews/${own.id}`)).status()).toBe(200);
@@ -29,13 +28,13 @@ test('real customer: cart badge, helpful, report, filters, pagination and review
     if (own) await api.delete(`/product/api/reviews/${own.id}`);
     await api.delete('/api/cart');
     await context.addCookies((await api.storageState()).cookies);
-    await page.goto('/product/pepsi-coke');
+    await page.goto(`http://localhost:3000/product/${data.slug}`);
     const quantity = page.getByRole('combobox', { name: 'Quantity', exact: true });
     await quantity.selectOption('2');
     const added = page.waitForResponse(r => r.url().endsWith('/api/cart/items') && r.request().method() === 'POST');
     await page.getByRole('button', { name: 'Add to cart', exact: true }).click();
     expect((await added).status()).toBe(200);
-    await expect(page.locator('.store-nav-quick-links')).toContainText('2');
+    await expect(page.getByRole('button', { name: /^Cart,/ })).toContainText('2');
     await expect(quantity.locator('option')).toHaveCount(Math.max(0, Math.min(product.stock, 10) - 2));
     await page.screenshot({ path: 'test-output/phase5b1/cart-added.png', fullPage: true });
     const reviews = page.locator('#reviews');
@@ -67,7 +66,7 @@ test('real customer: cart badge, helpful, report, filters, pagination and review
     expect(await reviews.locator('.product-review-card').count()).toBeGreaterThan(10);
     await page.screenshot({ path: 'test-output/phase5b1/reviews-expanded.png', fullPage: true });
     await reviews.getByRole('link', { name: 'Write a product review' }).click();
-    await expect(page).toHaveURL(/\/product\/pepsi-coke\/review/);
+    expect(new URL(page.url()).pathname).toBe(`/product/${data.slug}/review`);
     await page.getByRole('radio').nth(4).click();
     await page.getByLabel('Write a review', { exact: true }).fill(payload.body);
     await page.getByLabel('Title your review').fill('Browser-created review');

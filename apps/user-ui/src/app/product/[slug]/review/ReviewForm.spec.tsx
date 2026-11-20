@@ -11,7 +11,7 @@ jest.mock('sonner', () => ({ toast: { success: jest.fn(), error: jest.fn() } }))
 afterEach(() => { cleanup(); jest.clearAllMocks(); });
 
 it('validates the selected rating with the text fields and submits it', async () => {
-  render(<ReviewForm productId="product" slug="pepsi-coke" existingReview={null} />);
+  render(<ReviewForm productId="product" slug="phase5b-test-drink" existingReview={null} />);
   const submit = screen.getByRole('button', { name: 'Submit review' }) as HTMLButtonElement;
   expect(submit.disabled).toBe(true);
   fireEvent.change(screen.getByLabelText('Write a review'), { target: { value: 'A detailed customer review.' } });
@@ -21,5 +21,5 @@ it('validates the selected rating with the text fields and submits it', async ()
   await waitFor(() => expect(submit.disabled).toBe(false));
   fireEvent.click(submit);
   await waitFor(() => expect(reviewsApi.create).toHaveBeenCalledWith('product', expect.objectContaining({ rating: 5, title: 'Good product', displayName: 'Customer' })));
-  expect(push).toHaveBeenCalledWith('/product/pepsi-coke#reviews');
+  expect(push).toHaveBeenCalledWith('/product/phase5b-test-drink#reviews');
 });

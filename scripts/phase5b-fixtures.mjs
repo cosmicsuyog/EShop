@@ -22,7 +22,9 @@ export async function fixtures() {
     }
     const seller = await db.sellers.upsert({ where: { email: users[15].email }, update: { password }, create: { email: users[15].email, password, name: 'Phase 5B test seller', phone_number: '0000000000', country: 'India' } });
     const shop = await db.shops.upsert({ where: { sellerId: seller.id }, update: {}, create: { sellerId: seller.id, name: 'Phase 5B test shop', category: 'Beverages' } });
-    const product = await db.products.upsert({ where: { slug: 'phase5b-test-drink' }, update: { isTestData: true }, create: { title: 'Phase 5B test drink', slug: 'phase5b-test-drink', category: 'Beverages', subcategory: 'Soft Drinks', short_description: 'A test drink for local integration checks.', detailed_description: 'Only used for local automated tests.', stock: 10, sale_price: 15, regular_price: 20, shopId: shop.id, isTestData: true } });
+    const existing = await db.products.findUnique({ where: { slug: 'phase5b-test-drink' } });
+    if (existing && (!existing.isTestData || existing.shopId !== shop.id)) throw new Error('Fixture slug belongs to a non-fixture product');
+    const product = await db.products.upsert({ where: { slug: 'phase5b-test-drink' }, update: {}, create: { title: 'Phase 5B test drink', slug: 'phase5b-test-drink', category: 'Beverages', subcategory: 'Soft Drinks', short_description: 'A test drink for local integration checks.', detailed_description: 'Only used for local automated tests.', stock: 10, sale_price: 15, regular_price: 20, shopId: shop.id, isTestData: true } });
     const result = { password: saved.password, users: users.map(({ id, email, name }) => ({ id, email, name })), productId: product.id, slug: product.slug, sellerId: seller.id, shopId: shop.id };
     await fs.writeFile(fixtureFile, JSON.stringify(result), { mode: 0o600 });
     return result;
