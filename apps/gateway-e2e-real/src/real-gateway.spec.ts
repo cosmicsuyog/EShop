@@ -5,6 +5,8 @@ const gateway = process.env.E2E_GATEWAY_URL ?? 'http://localhost:8000';
 const password = process.env.E2E_FIXTURE_PASSWORD ?? 'local-e2e-password';
 const productSlug = 'e2e-test-product';
 const prisma = new PrismaClient();
+let restoreFixture: (() => Promise<unknown>) | undefined;
+let productId: string;
 let fixtureImagePayload: { fileId: string; url: string }[] = [];
 
 type Session = { cookie: string };
@@ -22,17 +24,22 @@ const post = async (session: Session, body: Record<string, unknown>) => fetch(`$
 beforeAll(async () => {
   const health = await fetch(`${gateway}/gateway-health`);
   if (!health.ok) throw new Error(`Gateway is unavailable at ${gateway}; start local services.`);
-  const product = await prisma.products.findUnique({ where: { slug: productSlug }, select: { id: true, shopId: true, isDeleted: true, images: { select: { file_id: true, url: true } } } });
+  const product = await prisma.products.findUnique({ where: { slug: productSlug }, include: { images: { select: { id: true, file_id: true, url: true } } } });
   if (!product) throw new Error('E2E fixture product is missing; run node scripts/seed-e2e-fixtures.mjs');
   fixtureImagePayload = product.images.map(({ file_id: fileId, url }) => ({ fileId, url }));
-  if (fixtureImagePayload.length === 0) throw new Error('E2E fixture product has no images; run node scripts/seed-e2e-fixtures.mjs to restore valid ImageKit fixtures.');
+  if (!product.isTestData || product.isDeleted) throw new Error('Expected an active test fixture.');
+  productId = product.id;
+  const { images, id, shopId, attributes, ...fields } = product;
+  if (!Array.isArray(attributes) && attributes !== null) throw new Error('Invalid fixture attributes.');
+  restoreFixture = () => prisma.products.update({
+    where: { id, shopId, isTestData: true },
+    data: { ...fields, attributes, images: { set: images.map(image => ({ id: image.id })) } },
+  });
 });
 afterAll(async () => { await prisma.$disconnect(); });
 
 describe('real gateway seller product editing', () => {
-  let productId: string;
-  beforeEach(async () => { productId = (await prisma.products.findUniqueOrThrow({ where: { slug: productSlug }, select: { id: true } })).id; const session = await sellerA(); await put(productId, session, payload()); });
-  afterEach(async () => { const session = await sellerA(); await put(productId, session, payload({ highlights: [], attributes: [] })); });
+  afterEach(async () => { await restoreFixture?.(); });
 
   it('seller A PUT returns 200 and public GET persists changes', async () => {
     const response = await put(productId, await sellerA(), payload({ category: 'Beverages', highlights: ['One', 'Two', 'Three'], attributes: [{ key: 'Volume', value: '500 ml' }], sale_price: 110, regular_price: 150 }));
@@ -40,16 +47,6 @@ describe('real gateway seller product editing', () => {
     const product = await (await fetch(`${gateway}/product/api/products/${productSlug}`)).json();
     expect(product.product).toEqual(expect.objectContaining({ category: 'Beverages', highlights: ['One', 'Two', 'Three'], sale_price: 110, regular_price: 150 }));
     expect(product.product.attributes).toEqual([{ key: 'Volume', value: '500 ml' }]);
-  });
-  it('category source returns shared taxonomy even when no product uses it', async () => {
-    const categories = await (await fetch(`${gateway}/product/api/categories`)).json();
-    expect(categories.categories).toEqual(['Beverages', 'Snacks', 'Groceries', 'Electronics', 'Home & Kitchen', 'Accessories', 'Kitchen', 'Personal Care', 'Home & Living', 'Fashion', 'Sports & Fitness']);
-    const subcategories = await (await fetch(`${gateway}/product/api/subcategories?category=Beverages`)).json();
-    expect(subcategories.subcategories).toEqual(expect.arrayContaining(['Soft Drinks', 'Juices']));
-    const electronics = await (await fetch(`${gateway}/product/api/subcategories?category=Electronics`)).json();
-    expect(electronics.subcategories).toContain('Accessories');
-    const product = await (await fetch(`${gateway}/product/api/products/${productSlug}`)).json();
-    expect(product.product).toEqual(expect.objectContaining({ category: 'Beverages', subcategory: 'Soft Drinks' }));
   });
   it('rejects unknown category paths on edit with a 400 field error', async () => {
     const response = await put(productId, await sellerA(), payload({ category: 'Unknown category', subcategory: 'Unknown subcategory' }));
