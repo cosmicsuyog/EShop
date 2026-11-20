@@ -40,6 +40,7 @@ for (const width of [1440, 390]) {
         await expect(page.locator('.shell-burger')).toBeVisible({ visible: width < 900 });
         await expect(page.locator('.shell-nav')).toHaveAttribute('data-home', String(name === 'home'));
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        if (name === 'pepsi') await expect(page.locator('.pdp-buy-column')).toBeVisible();
         await capture(name);
         const columns = await page.locator('.shell-columns').boundingBox();
         const wordmark = await page.locator('.shell-wordmark').boundingBox();
