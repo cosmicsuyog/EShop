@@ -4,6 +4,8 @@ import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+test.use({ baseURL: 'http://localhost:3000' });
+
 const output = resolve(__dirname, '../../../test-output/stage1');
 const gateway = process.env.E2E_GATEWAY_URL ?? 'http://localhost:8000';
 const reference = pathToFileURL(resolve(__dirname, '../../../docs/design/eshop_improved.html')).href;

@@ -28,7 +28,7 @@ test('real customer: cart badge, helpful, report, filters, pagination and review
     if (own) await api.delete(`/product/api/reviews/${own.id}`);
     await api.delete('/api/cart');
     await context.addCookies((await api.storageState()).cookies);
-    await page.goto(`http://localhost:3000/product/${data.slug}`);
+    await page.goto(`http://localhost:3000/product/${data.slug}`, { waitUntil: 'domcontentloaded' });
     const quantity = page.getByRole('combobox', { name: 'Quantity', exact: true });
     await quantity.selectOption('2');
     const added = page.waitForResponse(r => r.url().endsWith('/api/cart/items') && r.request().method() === 'POST');
@@ -66,7 +66,7 @@ test('real customer: cart badge, helpful, report, filters, pagination and review
     expect(await reviews.locator('.product-review-card').count()).toBeGreaterThan(10);
     await page.screenshot({ path: 'test-output/phase5b1/reviews-expanded.png', fullPage: true });
     await reviews.getByRole('link', { name: 'Write a product review' }).click();
-    expect(new URL(page.url()).pathname).toBe(`/product/${data.slug}/review`);
+    await expect(page).toHaveURL(url => url.pathname === `/product/${data.slug}/review`);
     await page.getByRole('radio').nth(4).click();
     await page.getByLabel('Write a review', { exact: true }).fill(payload.body);
     await page.getByLabel('Title your review').fill('Browser-created review');

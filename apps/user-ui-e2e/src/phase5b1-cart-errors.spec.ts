@@ -9,14 +9,14 @@ test('real cart errors become toasts, rate limit and expired session redirect', 
   try {
     expect((await api.post('/api/login-user', { data: { email: data.users[15].email, password: data.password } })).status()).toBe(200);
     await context.addCookies((await api.storageState()).cookies);
-    await page.goto(`http://localhost:3000/product/${data.slug}`);
+    await page.goto(`http://localhost:3000/product/${data.slug}`, { waitUntil: 'domcontentloaded' });
     let pending = page.waitForResponse(r => r.url().endsWith('/api/cart/items') && r.request().method() === 'POST');
     await page.getByRole('button', { name: 'Add to cart', exact: true }).click(); expect((await pending).status()).toBe(403);
     await expect(page.getByText('You cannot add a product from your own shop', { exact: true })).toBeVisible();
     await context.clearCookies();
     expect((await api.post('/api/login-user', { data: { email: data.users[10].email, password: data.password } })).status()).toBe(200);
     await api.delete('/api/cart'); await context.addCookies((await api.storageState()).cookies);
-    await page.goto(`http://localhost:3000/product/${data.slug}`);
+    await page.goto(`http://localhost:3000/product/${data.slug}`, { waitUntil: 'domcontentloaded' });
     await page.getByRole('combobox', { name: 'Quantity', exact: true }).selectOption('2');
     for (const scenario of [
       { data: { stock: 1 }, status: 400, message: 'Only 1 more available' },
