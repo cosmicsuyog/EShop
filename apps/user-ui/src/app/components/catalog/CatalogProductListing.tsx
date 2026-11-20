@@ -9,7 +9,6 @@ import { authApi } from '../../lib/authApi';
 import { ProductCardTools } from '../ProductCardTools';
 import ProductImages from '../ProductImages';
 import { ProductQuickAdd } from '../ProductQuickAdd';
-import { StoreHeader } from '../StoreHeader';
 import { CatalogPagination } from './CatalogPagination';
 import { ProductSkeleton } from './ProductSkeleton';
 import { getCategoryNames } from '@packages/types/categories';
@@ -154,7 +153,6 @@ export function CatalogProductListing({ endpoint, title }: { endpoint: '/product
 
   return (
     <main className="store-shell catalog-v2-page">
-      <StoreHeader />
       <div className="catalog-v2-inner">
         <header className="catalog-v2-header">
           <h1>{title}</h1>
@@ -167,7 +165,7 @@ export function CatalogProductListing({ endpoint, title }: { endpoint: '/product
             <FilterSection title="Filter by color" values={COLORS.map(([label]) => label)} selected={selectedColors} onToggle={(value) => toggle(selectedColors, setSelectedColors, value)} swatches={COLORS} />
             <FilterSection title="Filter by size" values={SIZES} selected={selectedSizes} onToggle={(value) => toggle(selectedSizes, setSelectedSizes, value)} />
           </aside>
-          <div className="catalog-v2-results">
+          <div className="catalog-v2-results" id="new">
             {isProductLoading ? <ProductSkeleton /> : products.length > 0 ? <div className="catalog-v2-grid">{products.map((product) => <ProductCard key={product.id} product={product} />)}</div> : <p className="catalog-message">No products found!</p>}
             <CatalogPagination onChange={setPage} page={page} totalPages={totalPages} />
           </div>

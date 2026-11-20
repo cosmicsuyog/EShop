@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { FormEvent, useState } from 'react';
-import { StoreHeader } from '../components/StoreHeader';
 import {
   getApiErrorMessage,
   requestCustomerPasswordReset,
@@ -124,7 +123,6 @@ export default function ForgotPasswordPage() {
 
   return (
     <main className="store-shell">
-      <StoreHeader />
 
       <section className="auth-panel" aria-labelledby="reset-title">
         <p className="catalog-eyebrow">{stepContent.eyebrow}</p>

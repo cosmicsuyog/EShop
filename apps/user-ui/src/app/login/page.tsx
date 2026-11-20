@@ -8,7 +8,6 @@ import {
   getPostLoginPath,
   loginCustomer,
 } from '../lib/authApi';
-import { StoreHeader } from '../components/StoreHeader';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -59,7 +58,6 @@ export default function LoginPage() {
 
   return (
     <main className="store-shell">
-      <StoreHeader />
 
       <section className="auth-panel" aria-labelledby="login-title">
         <p className="catalog-eyebrow">WELCOME BACK</p>

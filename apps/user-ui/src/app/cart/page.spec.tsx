@@ -110,7 +110,6 @@ describe('shopping cart storefront', () => {
     expect(markup).toContain('Canvas Backpack');
     expect(markup).toContain('Quantity for Canvas Backpack');
     expect(markup).toContain('Subtotal: 99.98');
-    expect(markup).toContain('aria-label="Cart, 2 items"');
   });
 
   it('renders the empty-cart state', () => {

@@ -10,7 +10,6 @@ import {
   requestCustomerRegistration,
   verifyCustomerRegistration,
 } from '../lib/authApi';
-import { StoreHeader } from '../components/StoreHeader';
 
 type RegistrationValues = {
   name: string;
@@ -94,7 +93,6 @@ export default function RegisterPage() {
 
   return (
     <main className="store-shell">
-      <StoreHeader />
 
       <section className="auth-panel" aria-labelledby="register-title">
         <p className="catalog-eyebrow">

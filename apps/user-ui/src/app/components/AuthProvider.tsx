@@ -29,6 +29,7 @@ type AuthContextValue = {
   cart: CustomerCart | null;
   cartLoading: boolean;
   cartError: string | null;
+  pendingCartQuantity: number;
   restoreSession: () => Promise<void>;
   clearSession: () => void;
   refreshCart: () => Promise<void>;
@@ -47,6 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<CustomerCart | null>(null);
   const [cartLoading, setCartLoading] = useState(false);
   const [cartError, setCartError] = useState<string | null>(null);
+  const [pendingCartQuantity, setPendingCartQuantity] = useState(0);
   const restoreGeneration = useRef(0);
 
   const clearSession = useCallback(() => {
@@ -105,11 +107,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     []
   );
 
-  const addToCart = useCallback(
-    (productId: string, quantity = 1, variantId: string | null = null) =>
-      runCartMutation(() => addProductToCart(productId, quantity, variantId)),
-    [runCartMutation]
-  );
+  const addToCart = useCallback(async (productId: string, quantity = 1, variantId: string | null = null) => {
+    setPendingCartQuantity(current => current + quantity);
+    try {
+      await runCartMutation(() => addProductToCart(productId, quantity, variantId));
+    } finally {
+      setPendingCartQuantity(current => Math.max(0, current - quantity));
+    }
+  }, [runCartMutation]);
 
   const updateCartQuantity = useCallback(
     (productId: string, quantity: number, variantId?: string | null) =>
@@ -189,6 +194,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cart,
       cartLoading,
       cartError,
+      pendingCartQuantity,
       restoreSession,
       clearSession,
       refreshCart,
@@ -204,6 +210,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cart,
       cartLoading,
       cartError,
+      pendingCartQuantity,
       restoreSession,
       clearSession,
       refreshCart,

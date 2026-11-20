@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { StoreHeader } from '../components/StoreHeader';
 import { useAuth } from '../components/AuthProvider';
 import type { CustomerCartItem } from '../lib/cartApi';
 import { authApi, getApiErrorMessage } from '../lib/authApi';
@@ -186,7 +185,6 @@ export default function CartPage() {
 
   return (
     <main className="store-shell">
-      <StoreHeader />
       {status === 'loading' ? (
         <section className="cart-state" role="status">Checking your session…</section>
       ) : !user ? (

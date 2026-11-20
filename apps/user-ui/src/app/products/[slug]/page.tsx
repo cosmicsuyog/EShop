@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { StoreHeader } from '../../components/StoreHeader';
 import { notFound } from 'next/navigation';
 import ProductImages from '../../components/ProductImages';
 import { ProductBuyControls as ProductPurchaseActions } from '../../components/ProductBuyControls';
@@ -302,7 +301,6 @@ export default async function ProductPage({
 
   return (
     <main className="store-shell eshop-product-page">
-      <StoreHeader />
       <ProductViewTracker productId={product.id} />
 
       <div className="product-page-container mx-auto max-w-6xl px-4 sm:px-6">
@@ -343,7 +341,6 @@ export default async function ProductPage({
             </section>}
           </div>
         </aside>
-      </article>
       <section className="product-long-details" aria-labelledby="product-details-title">
         <div className="product-long-details-copy"><h2 id="product-details-title">Product description</h2><SafeDescription html={product.detailed_description} /></div>
         <aside className="product-specifications" aria-label="Product specifications"><h3>Specifications</h3>
@@ -351,6 +348,7 @@ export default async function ProductPage({
           {product.attributes?.filter(attribute => attribute.value?.trim()).map(attribute => <p key={attribute.key}><span>{attribute.key}</span><strong>{attribute.value}</strong></p>)}
         </aside>
       </section>
+      </article>
 
       <ProductReviews productId={product.id} slug={product.slug} initialItems={reviewData.items} initialSummary={reviewData.summary} initialMyReview={reviewData.myReview} />
 
@@ -384,10 +382,6 @@ export default async function ProductPage({
           </div> : null}
       </section>}
 
-      <footer className="store-footer">
-        <span>EShop</span>
-        <Link href="/">Continue shopping</Link>
-      </footer>
       </div>
     </main>
   );
