@@ -170,6 +170,7 @@ model products {
   isDeleted            Boolean       @default(false)
   cashOnDelivery       String?
   status               productStatus @default(Active)
+  isTestData           Boolean       @default(false)
   shopId               String        @db.ObjectId
   shops                shops         @relation(fields: [shopId], references: [id])
   images               images[]

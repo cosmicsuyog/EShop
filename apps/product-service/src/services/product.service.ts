@@ -1,6 +1,22 @@
 import prisma from '@packages/libs/prisma/index.js';
 import { getCategoryNames, getSubcategoryNames } from '@packages/types/categories.js';
 
+export const publicProductFilter = async () => {
+  if (process.env.SHOW_TEST_DATA === 'true') return {};
+  // MongoDB does not backfill a new Prisma default into existing documents.
+  // Match future writes by flag and include only legacy IDs missing that field.
+  const rows = await prisma.products.findRaw({
+    filter: { isTestData: { $exists: false } }, options: { projection: { _id: 1 } },
+  });
+  if (!Array.isArray(rows)) throw new Error('Invalid MongoDB product projection');
+  const legacyIds: string[] = rows.map(row => {
+    const id: unknown = row?._id?.$oid;
+    if (typeof id !== 'string') throw new Error('Invalid MongoDB product ID');
+    return id;
+  });
+  return { AND: [{ OR: [{ isTestData: false }, { id: { in: legacyIds } }] }] };
+};
+
 const catalogProductSelect = {
   id: true,
   title: true,
@@ -34,6 +50,7 @@ const catalogProductSelect = {
 
 const catalogProductDetailSelect = {
   ...catalogProductSelect,
+  isTestData: true,
   shops: {
     select: {
       id: true,
@@ -60,7 +77,7 @@ const catalogProductDetailSelect = {
   },
 } as const;
 
-export const listCatalogProducts = (
+export const listCatalogProducts = async (
   category: string | undefined,
   subcategory: string | undefined,
   searchTerm: string | undefined,
@@ -70,6 +87,7 @@ export const listCatalogProducts = (
   const where = {
     isDeleted: false,
     status: 'Active' as const,
+    ...await publicProductFilter(),
     ...(category ? { category } : {}),
     ...(subcategory ? { subcategory } : {}),
     ...(searchTerm
@@ -116,11 +134,26 @@ export const listCatalogProducts = (
   ]);
 };
 
-export const listCatalogCategories = async () =>
-  getCategoryNames().map((category) => ({ category }));
+export const listCatalogCategories = async () => {
+  const groups = await prisma.products.groupBy({
+    by: ['category'],
+    where: { isDeleted: false, status: 'Active', ...await publicProductFilter() },
+    _count: { _all: true },
+  });
+  const counts = new Map(groups.map(({ category, _count }) => [category, _count._all]));
+  return getCategoryNames().filter(category => counts.has(category))
+    .map(category => ({ category, count: counts.get(category)! }));
+};
 
-export const listCatalogSubcategories = async (category: string) =>
-  getSubcategoryNames(category).map((subcategory) => ({ subcategory }));
+export const listCatalogSubcategories = async (category: string) => {
+  const groups = await prisma.products.groupBy({
+    by: ['subcategory'],
+    where: { category, isDeleted: false, status: 'Active', ...await publicProductFilter() },
+  });
+  const available = new Set(groups.map(group => group.subcategory));
+  return getSubcategoryNames(category).filter(name => available.has(name))
+    .map(subcategory => ({ subcategory }));
+};
 
 const isPublicImageUrl = (value: unknown): value is string => {
   if (typeof value !== 'string') {
@@ -176,7 +209,7 @@ export const toCatalogProductResponse = <
 export const getCatalogProductBySlug = async (slug: string) => {
   const product = await prisma.products.findFirst({
     where: {
-      slug,
+      ...(/^[a-f0-9]{24}$/.test(slug) ? { OR: [{ slug }, { id: slug }] } : { slug }),
       isDeleted: false,
       status: 'Active',
     },

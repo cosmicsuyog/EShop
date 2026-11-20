@@ -33,3 +33,8 @@ See the [testing guide](testing-guide.md) for unit, build, lint, and typecheck c
 Run `node scripts/seed-e2e-fixtures.mjs` only against the local Mongo replica set. It creates idempotent `e2e-*` seller, shop, customer, product and image records. Defaults are `e2e-seller-a@example.test`, `e2e-seller-b@example.test`, `e2e-customer-c@example.test`, and password `local-e2e-password`; override them with `E2E_SELLER_A_EMAIL`, `E2E_SELLER_B_EMAIL`, `E2E_CUSTOMER_EMAIL`, and `E2E_FIXTURE_PASSWORD`. Remove only fixture data with `node scripts/seed-e2e-fixtures.mjs --cleanup`.
 
 Run the real gateway tests with services running: `node scripts/seed-e2e-fixtures.mjs`, then `npm run test:gateway-e2e-real`. Set `E2E_GATEWAY_URL` to override `http://localhost:8000`. The suite fails clearly if gateway health or the fixture product is missing.
+### Test data visibility
+
+Fixture and sample products are marked `isTestData=true` and are excluded from public catalog, search, counts, related products, and homepage data by default. Only the exact value `SHOW_TEST_DATA=true` enables discovery, including in development. Restart product-service after changing it. Direct product detail by slug or ID remains accessible and test product pages use noindex. Seller routes and explicit fixture routes can still access them.
+
+The Sample Goods seed is local-only. Set SAMPLE_GOODS_SHOP_ID explicitly and run node scripts/seed-sample-goods.mjs to create or flag the six demo records. Conflicting slugs belonging to other products abort the transaction.

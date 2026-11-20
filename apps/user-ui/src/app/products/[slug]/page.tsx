@@ -28,6 +28,7 @@ type ProductReview = {
 };
 
 type Product = {
+  isTestData?: boolean;
   id: string;
   images: ProductImage[];
   slug: string;
@@ -252,6 +253,7 @@ export async function generateMetadata({
 
     const image = product.images[0]?.url;
     return {
+      ...(product.isTestData ? { robots: { index: false } } : {}),
       title: `${product.title} | EShop`,
       description: product.short_description,
       openGraph: {

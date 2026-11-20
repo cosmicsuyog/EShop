@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import {
   getCatalogCategories,
   getCatalogProduct,
@@ -35,9 +35,15 @@ import { createReview, deleteReview, getProductReviews, helpfulReview, reportRev
 
 const router = Router();
 
-router.get('/categories', getCatalogCategories);
+// The authenticated seller form needs the full taxonomy to list new kinds of products.
+const optionalSeller: RequestHandler = (req, res, next) => {
+  if (!req.cookies?.['seller-access-token']) return next();
+  void requireAuthenticatedSeller(req, res, () => next());
+};
+
+router.get('/categories', optionalSeller, getCatalogCategories);
 router.get('/get-categories', getCatalogCategories);
-router.get('/subcategories', getCatalogSubcategories);
+router.get('/subcategories', optionalSeller, getCatalogSubcategories);
 router.get('/get-filtered-products', getFilteredProducts);
 router.get('/get-filtered-offers', getFilteredOffers);
 router.get('/get-all-events', getAllEvents);

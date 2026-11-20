@@ -367,25 +367,28 @@ describe('product catalog routes', () => {
     expect(findFirst).not.toHaveBeenCalled();
   });
 
-  it('returns the shared catalog taxonomy categories', async () => {
+  it('returns populated taxonomy categories and counts', async () => {
+    jest.mocked(prisma.products.groupBy).mockResolvedValueOnce([{ category: 'Accessories', _count: { _all: 1 } }] as never);
     const response = await getProducts('/api/categories');
 
     expect(response.statusCode).toBe(200);
     expect(JSON.parse(response.body)).toEqual({
       success: true,
       message: 'Categories fetched successfully!',
-      categories: ['Beverages', 'Snacks', 'Groceries', 'Electronics', 'Home & Kitchen', 'Accessories', 'Kitchen', 'Personal Care', 'Home & Living', 'Fashion', 'Sports & Fitness'],
+      categories: ['Accessories'],
+      categoryCounts: { Accessories: 1 },
     });
   });
 
-  it('returns categories even when no product rows exist', async () => {
+  it('omits categories with no public products', async () => {
     const response = await getProducts('/api/categories');
 
     expect(response.statusCode).toBe(200);
-    expect(JSON.parse(response.body).categories).toContain('Electronics');
+    expect(JSON.parse(response.body).categories).toEqual([]);
   });
 
-  it('returns shared subcategories for a category', async () => {
+  it('returns populated taxonomy subcategories for a category', async () => {
+    jest.mocked(prisma.products.groupBy).mockResolvedValueOnce([{ subcategory: 'Bags' }] as never);
     const response = await getProducts(
       '/api/subcategories?category=Accessories'
     );
@@ -398,13 +401,13 @@ describe('product catalog routes', () => {
     });
   });
 
-  it('returns taxonomy subcategories when no product uses the category', async () => {
+  it('omits subcategories with no public products', async () => {
     const response = await getProducts(
       '/api/subcategories?category=Accessories'
     );
 
     expect(response.statusCode).toBe(200);
-    expect(JSON.parse(response.body).subcategories).toEqual(['Bags']);
+    expect(JSON.parse(response.body).subcategories).toEqual([]);
   });
 
   it.each([
@@ -467,6 +470,7 @@ describe('product catalog routes', () => {
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
+          AND: [{ OR: [{ isTestData: false }, { id: { in: [] } }] }],
           isDeleted: false,
           status: 'Active',
           category: 'Accessories',
@@ -485,6 +489,7 @@ describe('product catalog routes', () => {
     );
     expect(count).toHaveBeenCalledWith({
       where: {
+        AND: [{ OR: [{ isTestData: false }, { id: { in: [] } }] }],
         isDeleted: false,
         status: 'Active',
         category: 'Accessories',
@@ -597,6 +602,7 @@ describe('product catalog routes', () => {
         skip: 5,
         take: 5,
         where: {
+          AND: [{ OR: [{ isTestData: false }, { id: { in: [] } }] }],
           isDeleted: false,
           status: 'Active',
           category: 'Accessories',
@@ -617,6 +623,7 @@ describe('product catalog routes', () => {
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
+          AND: [{ OR: [{ isTestData: false }, { id: { in: [] } }] }],
           isDeleted: false,
           status: 'Active',
           category: 'Accessories',
@@ -626,6 +633,7 @@ describe('product catalog routes', () => {
     );
     expect(count).toHaveBeenCalledWith({
       where: {
+        AND: [{ OR: [{ isTestData: false }, { id: { in: [] } }] }],
         isDeleted: false,
         status: 'Active',
         category: 'Accessories',
@@ -705,6 +713,7 @@ describe('product catalog routes', () => {
     );
 
     const expectedWhere = {
+      AND: [{ OR: [{ isTestData: false }, { id: { in: [] } }] }],
       isDeleted: false,
       status: 'Active',
       category: 'Accessories',
@@ -751,6 +760,7 @@ describe('product catalog routes', () => {
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
+          AND: [{ OR: [{ isTestData: false }, { id: { in: [] } }] }],
           isDeleted: false,
           status: 'Active',
         },
