@@ -9,7 +9,8 @@
     "test:gateway-e2e-real": "npx nx test gateway-e2e-real",
     "user-ui": "npx nx run-away --target=dev --all --projects=user-ui",
     "prisma:generate": "prisma generate --schema=prisma/schema.prisma",
-    "postinstall": "prisma generate --schema=prisma/schema.prisma"
+    "postinstall": "prisma generate --schema=prisma/schema.prisma",
+    "test:e2e:user-ui": "playwright test --config apps/user-ui-e2e/playwright.config.ts"
   },
   "private": true,
   "type": "module",
@@ -31,6 +32,7 @@
     "express": "^4.21.2",
     "express-http-proxy": "^2.1.2",
     "express-rate-limit": "^8.7.0",
+    "gsap": "^3.15.1",
     "ioredis": "^6.0.0",
     "jsonwebtoken": "^9.0.3",
     "kafkajs": "^2.2.4",

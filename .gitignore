@@ -68,3 +68,6 @@ playwright/.cache/
 
 # TypeScript build metadata
 *.tsbuildinfo
+
+# Isolated Playwright dev output
+**/.next-e2e/

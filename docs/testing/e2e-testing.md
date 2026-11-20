@@ -37,4 +37,10 @@ Run the real gateway tests with services running: `node scripts/seed-e2e-fixture
 
 Fixture and sample products are marked `isTestData=true` and are excluded from public catalog, search, counts, related products, and homepage data by default. Only the exact value `SHOW_TEST_DATA=true` enables discovery, including in development. Restart product-service after changing it. Direct product detail by slug or ID remains accessible and test product pages use noindex. Seller routes and explicit fixture routes can still access them.
 
+Category migration is read-only by default: run `node scripts/migrate-categories.mjs` to inspect the mapping table, and use `--apply` only after reviewing it. `pepsi-coke` is never changed by that script.
+
 The Sample Goods seed is local-only. Set SAMPLE_GOODS_SHOP_ID explicitly and run node scripts/seed-sample-goods.mjs to create or flag the six demo records. Conflicting slugs belonging to other products abort the transaction.
+
+Run the storefront suite with npm run test:e2e:user-ui. Its development server uses
+port 3100 and NEXT_DIST_DIR=.next-e2e. The real gateway must be running on port 8000.
+This configuration does not require a production build.
