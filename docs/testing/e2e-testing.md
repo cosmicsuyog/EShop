@@ -44,3 +44,14 @@ The Sample Goods seed is local-only. Set SAMPLE_GOODS_SHOP_ID explicitly and run
 Run the storefront suite with npm run test:e2e:user-ui. Its development server uses
 port 3100 and NEXT_DIST_DIR=.next-e2e. The real gateway must be running on port 8000.
 This configuration does not require a production build.
+
+### Isolated storefront smoke and review actions
+
+Start the real local Mongo replica set, Redis, auth-service, product-service and api-gateway (:8000). Seed fixtures beforehand; these tests never use Pepsi for writes.
+Set E2E_USER_UI_ORIGIN=http://localhost:3100 for auth-service and api-gateway, and LOCAL_HTTP_COOKIES=true for auth-service before starting them. Both options are ignored in production; the extra origin must be loopback. The same origin is accepted by session refresh/logout. Cookies are host-only (ports share localhost), HttpOnly and SameSite=Lax for explicitly enabled local HTTP.
+
+Run npm run test:e2e:user-ui -- isolated-smoke.spec.ts. Playwright starts Next dev on localhost:3100 with NEXT_DIST_DIR=.next-e2e and the real E2E_GATEWAY_URL (default http://localhost:8000). It never runs next start/build. Only port 3100 can be reused; the normal :3000 dev server can remain running. E2E_MAIN_UI_URL optionally configures the normal dev URL for the concurrent-server smoke assertion.
+
+Screenshot specs use helpers/screenshot-images.ts: ik.imagekit.io and its Next image-optimizer requests return fixtures/product.jpg, a small copy of an existing catalog image. Screenshot reports must state **images were stubbed**. Auth and product APIs are never mocked by this helper. Do not use it for real image-delivery checks.
+
+Focused HTTP command: npx nx test gateway-e2e-real --runInBand --testPathPattern=review-actions --skipNxCache (Jest's installed version uses singular testPathPattern). Load the repository local DB environment first via tools/Set-LocalDatabaseEnvironment.ps1. The test checks isTestData, creates dedicated temporary fixture customers/reviews, removes only those records, and restores the fixture product's original aggregate/deletion fields after each test and afterAll.

@@ -1,3 +1,5 @@
+import { stubImageKitForScreenshots } from './helpers/screenshot-images';
+import { storefront } from './helpers/environment';
 import { test, expect, request } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { fixtures } from '../../../scripts/phase5b-fixtures.mjs';
@@ -9,14 +11,14 @@ test('real customer: cart badge, helpful, report, filters, pagination and review
   const product = await db.products.findUniqueOrThrow({ where: { id: data.productId, isTestData: true } });
   const path = `/product/api/products/${product.id}/reviews`;
   const payload = { rating: 5, title: 'Phase 5B1 customer review', body: 'A detailed customer experience for local browser verification.', displayName: 'Browser test customer', images: [] };
-  const api = await request.newContext({ baseURL: 'http://localhost:8000', extraHTTPHeaders: { Origin: 'http://localhost:3000' } });
+  const api = await request.newContext({ baseURL: 'http://localhost:8000', extraHTTPHeaders: { Origin: storefront } });
   const failures: string[] = [];
   page.on('response', response => { if (response.url().includes('/product/api/') && response.status() >= 400) failures.push(`${response.status()} ${response.request().method()} ${response.url()}`); });
   await mkdir('test-output/phase5b1', { recursive: true });
   try {
     // Only dedicated fixture users are seeded; existing customer reviews are preserved.
     for (const user of data.users.slice(0, 12)) {
-      const seed = await request.newContext({ baseURL: 'http://localhost:8000', extraHTTPHeaders: { Origin: 'http://localhost:3000' } });
+      const seed = await request.newContext({ baseURL: 'http://localhost:8000', extraHTTPHeaders: { Origin: storefront } });
       expect((await seed.post('/api/login-user', { data: { email: user.email, password: data.password } })).status()).toBe(200);
       const own = (await (await seed.get(path)).json()).myReview;
       if (own) expect((await seed.delete(`/product/api/reviews/${own.id}`)).status()).toBe(200);
@@ -28,7 +30,7 @@ test('real customer: cart badge, helpful, report, filters, pagination and review
     if (own) await api.delete(`/product/api/reviews/${own.id}`);
     await api.delete('/api/cart');
     await context.addCookies((await api.storageState()).cookies);
-    await page.goto(`http://localhost:3000/product/${data.slug}`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${storefront}/product/${data.slug}`, { waitUntil: 'domcontentloaded' });
     const quantity = page.getByRole('combobox', { name: 'Quantity', exact: true });
     await quantity.selectOption('2');
     const added = page.waitForResponse(r => r.url().endsWith('/api/cart/items') && r.request().method() === 'POST');
@@ -88,3 +90,6 @@ test('real customer: cart badge, helpful, report, filters, pagination and review
     console.log('Expected non-2xx:', failures);
   } finally { await db.$disconnect(); await api.dispose(); }
 });
+
+// Screenshots use local ImageKit stand-ins; API/auth remain real.
+test.beforeEach(async ({ page }) => { await stubImageKitForScreenshots(page); });

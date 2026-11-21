@@ -6,7 +6,7 @@ import router from './routes/auth.router';
 import swaggerUi from "swagger-ui-express";
 import {
   trustedSellerInterfaceOrigin,
-  trustedUserInterfaceOrigin,
+  trustedUserInterfaceOrigins,
 } from './utils/trustedOrigin';
 const swaggerDocument = require("./swagger-output.json");
 
@@ -14,7 +14,7 @@ const app = express();
 
 app.use(
   cors({
-    origin: [trustedUserInterfaceOrigin, trustedSellerInterfaceOrigin],
+    origin: [...trustedUserInterfaceOrigins(), trustedSellerInterfaceOrigin],
     allowedHeaders: ['Content-Type', 'Authorization'],
     credentials: true,
   })

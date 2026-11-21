@@ -1,10 +1,12 @@
+import { stubImageKitForScreenshots } from './helpers/screenshot-images';
+import { storefront } from './helpers/environment';
 /// <reference lib="dom" />
 import { test, expect } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-test.use({ baseURL: 'http://localhost:3000' });
+test.use({ baseURL: storefront });
 
 const output = resolve(__dirname, '../../../test-output/stage1');
 const gateway = process.env.E2E_GATEWAY_URL ?? 'http://localhost:8000';
@@ -27,7 +29,7 @@ for (const width of [1440, 390]) {
       for (const [name, route] of [['home', '/'], ['pepsi', '/product/pepsi-coke'], ['login', '/login'], ['cart', '/cart']]) {
         if (name === 'cart') {
           const login = await page.request.post(gateway + '/api/login-user', {
-            headers: { origin: 'http://localhost:3000' },
+            headers: { origin: storefront },
             data: { email: process.env.E2E_CUSTOMER_EMAIL ?? 'e2e-customer-c@example.test', password: process.env.E2E_FIXTURE_PASSWORD ?? 'local-e2e-password' },
           });
           expect(login.status()).toBe(200);
@@ -95,7 +97,7 @@ for (const width of [1440, 390]) {
 
 test('real fixture bag enforces its limit, updates the total and removes its line', async ({ page }) => {
   const login = await page.request.post(gateway + '/api/login-user', {
-    headers: { origin: 'http://localhost:3000' },
+    headers: { origin: storefront },
     data: { email: process.env.E2E_CUSTOMER_EMAIL ?? 'e2e-customer-c@example.test', password: process.env.E2E_FIXTURE_PASSWORD ?? 'local-e2e-password' },
   });
   expect(login.status()).toBe(200);
@@ -103,7 +105,7 @@ test('real fixture bag enforces its limit, updates the total and removes its lin
   const { product } = await detail.json();
   expect(product.isTestData).toBe(true);
   const path = gateway + '/api/cart/items';
-  const headers = { origin: 'http://localhost:3000' };
+  const headers = { origin: storefront };
   const initial = (await (await page.request.get(gateway + '/api/cart')).json()).cart;
   expect(initial.items.find((line: { productId: string }) => line.productId === product.id)).toBeUndefined();
   const limit = Math.min(10, product.stock);
@@ -134,3 +136,6 @@ test('real fixture bag enforces its limit, updates the total and removes its lin
     }
   }
 });
+
+// Screenshots use local ImageKit stand-ins; API/auth remain real.
+test.beforeEach(async ({ page }) => { await stubImageKitForScreenshots(page); });

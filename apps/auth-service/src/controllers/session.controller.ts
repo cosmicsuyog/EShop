@@ -3,14 +3,14 @@ import prisma from '@packages/libs/prisma/index.js';
 import { AuthError, ForbiddenError } from '@packages/error-handler/index';
 import { randomUUID } from 'node:crypto';
 import redis from 'Packages/libs/redis';
-import { setCookie } from '../utils/cookies/setCookies';
+import { setCookie, sessionCookieOptions } from '../utils/cookies/setCookies';
 import {
   ACCESS_TOKEN_TTL_SECONDS,
   REFRESH_TOKEN_TTL_SECONDS,
   signUserToken,
   verifyUserToken,
 } from '../utils/sessionTokens';
-import { trustedUserInterfaceOrigin } from '../utils/trustedOrigin';
+import { isTrustedUserInterfaceOrigin } from '../utils/trustedOrigin';
 
 export const getLoggedInUser = (
   req: Request,
@@ -32,7 +32,7 @@ export const refreshUserAccessToken = async (
   res: Response,
   next: NextFunction
 ) => {
-  if (req.get('origin') !== trustedUserInterfaceOrigin) {
+  if (!isTrustedUserInterfaceOrigin(req.get('origin'))) {
     return next(
       new ForbiddenError('Refresh requests must come from the storefront.')
     );
@@ -122,7 +122,7 @@ export const logoutUser = async (
   res: Response,
   next: NextFunction
 ) => {
-  if (req.get('origin') !== trustedUserInterfaceOrigin) {
+  if (!isTrustedUserInterfaceOrigin(req.get('origin'))) {
     return next(
       new ForbiddenError('Logout requests must come from the storefront.')
     );
@@ -155,12 +155,7 @@ export const logoutUser = async (
       }
     }
 
-  const cookieOptions = {
-    httpOnly: true,
-    secure: true,
-    sameSite: 'none' as const,
-    path: '/',
-  };
+  const cookieOptions = sessionCookieOptions();
   res.clearCookie('accessToken', cookieOptions);
   res.clearCookie('refreshToken', cookieOptions);
 

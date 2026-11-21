@@ -4,6 +4,7 @@ import express from 'express';
 import { createWriteLimiter, globalWriteLimit } from './rate-limits';
 import proxy from 'express-http-proxy';
 import morgan from 'morgan';
+import { developmentStorefrontOrigins } from '@packages/libs/auth/uiOrigins.js';
 
 type GatewayOptions = {
   authServiceUrl?: string;
@@ -48,6 +49,7 @@ export const createApp = (options: GatewayOptions = {}) => {
         process.env.USER_UI_ORIGIN ?? 'http://localhost:3000',
         process.env.SELLER_UI_ORIGIN ?? 'http://localhost:3001',
         process.env.ADMIN_UI_ORIGIN ?? 'http://localhost:3002',
+        ...developmentStorefrontOrigins(),
       ],
       allowedHeaders: ['Content-Type', 'Authorization'],
       credentials: true,

@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { storefront, gateway } from './src/helpers/environment';
 
 export default defineConfig({
   testDir: './src',
@@ -7,21 +8,25 @@ export default defineConfig({
   retries: 0,
   workers: 1,
   use: {
-    baseURL: 'http://127.0.0.1:3100',
+    baseURL: storefront,
     trace: 'retain-on-failure',
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
   ],
   webServer: {
-    command: 'node ../../node_modules/next/dist/bin/next dev ../../apps/user-ui --hostname 127.0.0.1 --port 3100',
-    url: 'http://127.0.0.1:3100/login',
+    command: 'node ../../node_modules/next/dist/bin/next dev ../../apps/user-ui --hostname localhost --port 3100',
+    url: storefront + '/login',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     env: {
       NEXT_DIST_DIR: '.next-e2e',
-      NEXT_PUBLIC_API_GATEWAY_URL: 'http://127.0.0.1:8000',
-      NEXT_PUBLIC_SELLER_UI_URL: 'http://127.0.0.1:3001',
+      NEXT_PUBLIC_API_GATEWAY_URL: gateway,
+      API_GATEWAY_URL: gateway,
+      NEXT_PUBLIC_USER_UI_URL: storefront,
+      NEXT_PUBLIC_SELLER_UI_URL: process.env.NEXT_PUBLIC_SELLER_UI_URL ?? 'http://localhost:3001',
+      NX_DAEMON: 'false',
+      NX_ISOLATE_PLUGINS: 'false',
     },
   },
 });

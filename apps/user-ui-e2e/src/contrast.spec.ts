@@ -1,3 +1,4 @@
+import { storefront } from './helpers/environment';
 /// <reference lib="dom" />
 import { expect, test } from '@playwright/test';
 
@@ -40,12 +41,12 @@ for (const theme of ['light','dark'] as const) {
     await page.emulateMedia({colorScheme:theme,reducedMotion:'reduce'});
     for (const path of ['/','/products','/product/pepsi-coke','/login','/cart']) {
       if (path==='/cart') {
-        const login=await page.request.post('http://localhost:8000/api/login-user',{headers:{origin:'http://localhost:3000'},data:{
+        const login=await page.request.post('http://localhost:8000/api/login-user',{headers:{origin:storefront},data:{
           email:process.env.E2E_CUSTOMER_EMAIL ?? 'e2e-customer-c@example.test', password:process.env.E2E_FIXTURE_PASSWORD ?? 'local-e2e-password',
         }});
         expect(login.status()).toBe(200);
       }
-      await page.goto('http://localhost:3000'+path,{waitUntil:'domcontentloaded'});
+      await page.goto(storefront+path,{waitUntil:'domcontentloaded'});
       await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
       if(path==='/products') await expect(page.locator('.product-card').first()).toBeVisible({timeout:45000});
       if(path.includes('pepsi')) await expect(page.locator('.pdp-buy-column')).toBeVisible({timeout:45000});

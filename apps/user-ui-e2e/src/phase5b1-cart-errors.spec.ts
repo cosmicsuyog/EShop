@@ -1,3 +1,4 @@
+import { storefront } from './helpers/environment';
 import { test, expect, request } from '@playwright/test';
 import { fixtures } from '../../../scripts/phase5b-fixtures.mjs';
 import { PrismaClient } from '../../../generated/prisma';
@@ -5,18 +6,18 @@ import { PrismaClient } from '../../../generated/prisma';
 test('real cart errors become toasts, rate limit and expired session redirect', async ({ page, context }) => {
   const data = await fixtures();
   const db = new PrismaClient();
-  const api = await request.newContext({ baseURL: 'http://localhost:8000', extraHTTPHeaders: { Origin: 'http://localhost:3000' } });
+  const api = await request.newContext({ baseURL: 'http://localhost:8000', extraHTTPHeaders: { Origin: storefront } });
   try {
     expect((await api.post('/api/login-user', { data: { email: data.users[15].email, password: data.password } })).status()).toBe(200);
     await context.addCookies((await api.storageState()).cookies);
-    await page.goto(`http://localhost:3000/product/${data.slug}`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${storefront}/product/${data.slug}`, { waitUntil: 'domcontentloaded' });
     let pending = page.waitForResponse(r => r.url().endsWith('/api/cart/items') && r.request().method() === 'POST');
     await page.getByRole('button', { name: 'Add to cart', exact: true }).click(); expect((await pending).status()).toBe(403);
     await expect(page.getByText('You cannot add a product from your own shop', { exact: true })).toBeVisible();
     await context.clearCookies();
     expect((await api.post('/api/login-user', { data: { email: data.users[10].email, password: data.password } })).status()).toBe(200);
     await api.delete('/api/cart'); await context.addCookies((await api.storageState()).cookies);
-    await page.goto(`http://localhost:3000/product/${data.slug}`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${storefront}/product/${data.slug}`, { waitUntil: 'domcontentloaded' });
     await page.getByRole('combobox', { name: 'Quantity', exact: true }).selectOption('2');
     for (const scenario of [
       { data: { stock: 1 }, status: 400, message: 'Only 1 more available' },
