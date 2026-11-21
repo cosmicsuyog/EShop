@@ -33,3 +33,12 @@ Catalog pagination values must be positive integers; page size is capped at 100.
 Product creation validates submitted fields and confirms that referenced image IDs belong to the authenticated seller. There is no general product edit endpoint in the current router.
 
 See [seller API](seller-api.md) for discount routes and [database design](../architecture/database-design.md) for the product model.
+
+## Review visibility and ownership
+
+Report/helpful actions look up only PUBLISHED reviews of non-deleted products.
+Hidden and missing IDs return the identical 404 body: {"status":"error","message":"Review not found."}, including when the caller owns the hidden review.
+A visible review's owner receives 400 on report/helpful; duplicate reports return 409; invalid reasons/notes and malformed IDs return 400.
+The authenticated owner's GET /product/api/products/:id/reviews returns their own hidden review in myReview only (never in public items).
+Owner-authorized PUT/DELETE /product/api/reviews/:id remain available for hidden reviews. Editing preserves HIDDEN. Non-owners receive 404 for hidden reviews and 403 for published reviews. Missing reviews return 404.
+Only PUBLISHED reviews contribute to rating aggregates.

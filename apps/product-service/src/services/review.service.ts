@@ -50,7 +50,7 @@ export async function listProductReviews(productId: string, options: { sort: 're
 export async function toggleHelpfulVote(reviewId: string, userId: string, voted?: boolean) {
   assertObjectId(reviewId, 'Review ID');
   return prisma.$transaction(async (tx) => {
-    const review = await tx.review.findUnique({ where: { id: reviewId }, select: { id: true, userId: true, helpfulCount: true } });
+    const review = await tx.review.findUnique({ where: { id: reviewId, status: 'PUBLISHED', product: { isDeleted: false } }, select: { id: true, userId: true, helpfulCount: true } });
     if (!review) throw new NotFoundError('Review not found.');
     if (review.userId === userId) throw new ValidationError('You cannot vote on your own review.');
     const existing = await tx.reviewHelpfulVote.findUnique({ where: { reviewId_userId: { reviewId, userId } } });
@@ -69,7 +69,7 @@ export async function toggleHelpfulVote(reviewId: string, userId: string, voted?
 export async function reportReview(reviewId: string, userId: string, reason: 'SPAM' | 'OFFENSIVE' | 'FAKE' | 'IRRELEVANT' | 'OTHER', note?: string) {
   assertObjectId(reviewId, 'Review ID');
   return prisma.$transaction(async (tx) => {
-    const review = await tx.review.findUnique({ where: { id: reviewId }, select: { id: true, userId: true, productId: true } });
+    const review = await tx.review.findUnique({ where: { id: reviewId, status: 'PUBLISHED', product: { isDeleted: false } }, select: { id: true, userId: true, productId: true } });
     if (!review) throw new NotFoundError('Review not found.');
     if (review.userId === userId) throw new ValidationError('You cannot report your own review.');
     try { await tx.reviewReport.create({ data: { reviewId, userId, reason, note: note?.trim() || null } }); }
@@ -103,8 +103,8 @@ export async function createProductReview(productId: string, userId: string, inp
 
 export async function updateProductReview(reviewId: string, userId: string, input: ReviewInput) {
   assertObjectId(reviewId, 'Review ID');
-  const current = await prisma.review.findUnique({ where: { id: reviewId }, select: { id: true, userId: true, productId: true } });
-  if (!current) throw new NotFoundError('Review not found.');
+  const current = await prisma.review.findUnique({ where: { id: reviewId }, select: { id: true, userId: true, productId: true, status: true } });
+  if (!current || (current.status === 'HIDDEN' && current.userId !== userId)) throw new NotFoundError('Review not found.');
   assertReviewOwner(current.userId, userId);
   return prisma.$transaction(async (tx) => {
     const review = await tx.review.update({ where: { id: reviewId }, data: { rating: input.rating, title: stripMarkup(input.title), body: stripMarkup(input.body), displayName: stripMarkup(input.displayName), images: input.images } });
@@ -115,8 +115,8 @@ export async function updateProductReview(reviewId: string, userId: string, inpu
 
 export async function deleteProductReview(reviewId: string, userId: string) {
   assertObjectId(reviewId, 'Review ID');
-  const current = await prisma.review.findUnique({ where: { id: reviewId }, select: { id: true, userId: true, productId: true } });
-  if (!current) throw new NotFoundError('Review not found.');
+  const current = await prisma.review.findUnique({ where: { id: reviewId }, select: { id: true, userId: true, productId: true, status: true } });
+  if (!current || (current.status === 'HIDDEN' && current.userId !== userId)) throw new NotFoundError('Review not found.');
   assertReviewOwner(current.userId, userId);
   return prisma.$transaction(async (tx) => {
     await tx.reviewHelpfulVote.deleteMany({ where: { reviewId } });
