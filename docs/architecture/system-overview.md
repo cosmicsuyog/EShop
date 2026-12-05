@@ -8,14 +8,20 @@ flowchart LR
   seller[Seller browser] --> sellerUI[seller-ui :3001]
   userUI --> gateway[API Gateway :8000]
   sellerUI --> gateway
+  userUI <--> google[Google Identity Services]
   gateway -->|/product/*| product[Product Service :6002]
-  gateway -->|other API requests| auth[Auth Service :6001]
+  gateway -->|/order/*| order[Order Service :6004]
+  gateway -->|account API requests| auth[Auth Service :6001]
   auth --> shared[Shared packages]
   product --> shared
+  order --> shared
   shared --> mongo[(MongoDB replica set)]
   auth --> redis[(Redis)]
   auth --> smtp[SMTP provider]
+  auth -->|Signing keys| google
   auth --> stripe[Stripe Connect]
+  order --> stripe
+  stripe -->|signed payment webhook| order
   product --> imagekit[ImageKit]
 ~~~
 
@@ -23,9 +29,11 @@ flowchart LR
 
 - Customer and seller clients send credentialed requests to the gateway.
 - Gateway routes /product/... to Product Service. The product application mounts its router at /api, so public catalog routes use /product/api/products, /product/api/categories, and related paths.
-- Other API paths are forwarded to Auth Service. Authentication and cart routes are mounted under /api.
-- Auth Service uses Prisma with MongoDB for accounts, shops, product references, discount codes, carts, and images. Redis supports OTP, reset, and session state.
+- Gateway routes /order/... to Order Service. Stripe sends signed payment webhooks directly to Order Service on port 6004.
+- Account and cart API paths are forwarded to Auth Service under /api.
+- Auth Service uses Prisma with MongoDB for accounts, shops, product references, discount codes, carts, and images. Redis supports OTP, reset, Google sign-in challenges, and session state. When configured, Google Identity Services supplies ID tokens that Auth Service verifies before establishing customer sessions.
 - Product Service uses ImageKit for seller image uploads and deletions. Stripe Connect is handled by Auth Service.
+- Order Service calculates cart totals and seller shares, creates Stripe Checkout Sessions, records paid orders after a signed webhook, and persists seller/admin order alerts.
 
 ## Boundaries
 

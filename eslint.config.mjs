@@ -5,7 +5,7 @@ export default [
   ...nx.configs['flat/typescript'],
   ...nx.configs['flat/javascript'],
   {
-    ignores: ['**/dist', 'apps/*/.next/**'],
+    ignores: ['**/dist', '**/.next/**', '**/.next-e2e/**', '**/coverage/**', '**/test-results/**'],
   },
   {
     files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx'],

@@ -1,4 +1,6 @@
 import './global.css';
+import 'react-quill-new/dist/quill.snow.css';
+import { SellerQueryProvider } from './components/SellerQueryProvider';
 
 export const metadata = {
   title: 'EShop Seller',
@@ -10,7 +12,7 @@ export default function SellerRootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body><SellerQueryProvider>{children}</SellerQueryProvider></body>
     </html>
   );
 }

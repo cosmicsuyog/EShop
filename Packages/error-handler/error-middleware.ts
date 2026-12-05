@@ -16,6 +16,6 @@ export const errorMiddleware = (err :Error , req:Request ,res :Response,next:Nex
     console.log("Unhandled Error:",err);
 
     return res.status(500).json({
-        error:"Something wen wrong,please try again!"
+        error:"Something went wrong. Please try again."
     })
 }

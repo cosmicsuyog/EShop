@@ -1,0 +1,7 @@
+{
+  "name": "@./logger-service",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "nx": { "name": "logger-service", "projectType": "application", "sourceRoot": "apps/logger-service/src", "targets": { "build": { "executor": "@nx/esbuild:esbuild", "options": { "platform": "node", "outputPath": "apps/logger-service/dist", "format": ["cjs"], "bundle": true, "main": "apps/logger-service/src/main.ts", "tsConfig": "apps/logger-service/tsconfig.app.json", "external": ["express", "cookie-parser", "cors"], "esbuildOptions": { "sourcemap": true, "outExtension": { ".js": ".cjs" } } } }, "serve": { "executor": "@nx/js:node", "dependsOn": ["build"], "options": { "buildTarget": "logger-service:build", "runBuildTargetDependencies": false } }, "test": { "options": { "passWithNoTests": true } } } }
+}

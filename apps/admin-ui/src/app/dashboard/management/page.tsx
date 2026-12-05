@@ -1,0 +1,12 @@
+'use client';
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { adminApi, getErrorMessage } from '../../lib/api';
+import { DataTable } from '../components';
+type Admin = { id: string; name: string; email: string; role: string; createdAt: string };
+export default function ManagementPage() {
+  const client = useQueryClient(); const [open, setOpen] = useState(false); const [email, setEmail] = useState(''); const [role, setRole] = useState('user');
+  const query = useQuery({ queryKey: ['admins'], queryFn: async () => (await adminApi.get<{ data?: Admin[] }>('/admin/api/get-all-admins')).data.data ?? [] });
+  const mutation = useMutation({ mutationFn: async () => (await adminApi.put('/admin/api/add-new-admin', { email, role })).data, onSuccess: async () => { await client.invalidateQueries({ queryKey: ['admins'] }); setOpen(false); setEmail(''); setRole('user'); } });
+  return <><div className="admin-page-head"><div><h1>Management</h1><p>Manage administrator access.</p></div><button className="admin-button" type="button" onClick={() => setOpen(true)}>Add Admin</button></div><section className="admin-card"><DataTable headers={['Name', 'Email', 'Role', 'Joined']}>{(query.data ?? []).map((admin) => <tr key={admin.id}><td>{admin.name}</td><td>{admin.email}</td><td>{admin.role}</td><td>{new Date(admin.createdAt).toLocaleDateString()}</td></tr>)}</DataTable></section>{open && <div className="admin-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}><form className="admin-modal" onSubmit={(event) => { event.preventDefault(); mutation.mutate(); }}><h2>Add Admin</h2><label>Email<input className="admin-input" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label><label>Role<select className="admin-input admin-select" value={role} onChange={(event) => setRole(event.target.value)}><option value="user">User</option><option value="admin">Admin</option></select></label>{mutation.isError && <p className="admin-error">{getErrorMessage(mutation.error)}</p>}<div className="admin-modal-actions"><button className="admin-button admin-button-secondary" type="button" onClick={() => setOpen(false)}>Cancel</button><button className="admin-button" type="submit" disabled={mutation.isPending}>{mutation.isPending ? 'Saving...' : 'Update role'}</button></div></form></div>}</>;
+}

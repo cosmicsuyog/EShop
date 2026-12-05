@@ -1,0 +1,1 @@
+export default function NotificationsPage() { return <><h1>Notifications</h1><section className="admin-card"><p>No notifications available yet.</p><p className="admin-muted">TODO: connect shared seller and order notifications.</p></section></>; }

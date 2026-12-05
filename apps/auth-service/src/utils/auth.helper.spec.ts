@@ -3,6 +3,7 @@ import prisma from '@packages/libs/prisma';
 import { sendEmail } from './sendMail';
 import {
   consumePasswordResetGrant,
+  checkOtpRestrictions,
   createPasswordResetGrant,
   getPasswordResetGrantUserId,
   handleForgotPassword,
@@ -21,6 +22,7 @@ jest.mock('Packages/libs/redis', () => ({
     eval: jest.fn(),
     get: jest.fn(),
     set: jest.fn(),
+    status: 'ready',
   },
 }));
 
@@ -33,6 +35,7 @@ jest.mock('@packages/libs/prisma', () => ({
   default: {
     users: {
       findUnique: jest.fn(),
+      findFirst: jest.fn(),
     },
   },
 }));
@@ -42,9 +45,10 @@ describe('atomic OTP verification and request limits', () => {
   const redisGet = jest.mocked(redis.get);
   const redisSet = jest.mocked(redis.set);
   const sendEmailMock = jest.mocked(sendEmail);
-  const findUser = jest.mocked(prisma.users.findUnique);
+  const findUser = jest.mocked(prisma.users.findFirst);
 
   beforeEach(() => {
+    redis.status = 'ready';
     redisEval.mockReset();
     redisGet.mockReset();
     redisSet.mockReset();
@@ -67,6 +71,14 @@ describe('atomic OTP verification and request limits', () => {
       'otp_lock:seller@example.com',
       '123456'
     );
+  });
+
+  it('fails promptly without sending email when Redis is unavailable', async () => {
+    redis.status = 'reconnecting';
+    await expect(checkOtpRestrictions('customer@example.com')).rejects.toMatchObject({ statusCode: 503 });
+    await expect(sendOtp('Customer', 'customer@example.com', 'user-activation-mail')).rejects.toMatchObject({ statusCode: 503 });
+    expect(sendEmailMock).not.toHaveBeenCalled();
+    expect(redisGet).not.toHaveBeenCalled();
   });
 
   it('tracks failed OTP guesses atomically and reports remaining attempts', async () => {

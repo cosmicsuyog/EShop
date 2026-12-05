@@ -7,11 +7,6 @@ const { composePlugins, withNx } = require('@nx/next');
  * @type {import('@nx/next/plugins/with-nx').WithNxOptions}
  **/
 const nextConfig = {
-  devIndicators: false,
-  distDir: process.env.NEXT_DIST_DIR || '.next',
-  images: {
-    remotePatterns: [{ protocol: 'https', hostname: 'ik.imagekit.io' }],
-  },
   nx: {
     // Set this to true if you would like to use SVGR
     // See: https://github.com/gregberge/svgr

@@ -1,0 +1,5 @@
+'use client';
+import { useParams } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
+import { adminApi } from '../../lib/api';
+export default function AdminOrderDetailPage() { const params = useParams<{ id: string }>(); const query = useQuery({ queryKey: ['admin-order', params.id], queryFn: async () => (await adminApi.get<{ order: any }>(`/order/api/get-order-details/${params.id}`)).data.order, enabled: Boolean(params.id) }); const order = query.data; if (query.isLoading) return <p>Loading…</p>; if (!order) return <p className="admin-error">Order not found.</p>; return <><h1>Order #{order.id.slice(-8)}</h1><section className="admin-card"><p>Payment: {order.status}</p><p>Total: {order.currency.toUpperCase()} {(order.totalCents / 100).toFixed(2)}</p><p>Date: {new Date(order.createdAt).toLocaleString()}</p><p>Shipping address: {order.shippingAddress}</p><h2>Items</h2>{order.items.map((item: any) => <p key={item.id}>{item.title} × {item.quantity}</p>)}</section></>; }

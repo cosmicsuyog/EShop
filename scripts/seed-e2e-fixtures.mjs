@@ -36,9 +36,10 @@ try {
     await prisma.shops.upsert({ where: { sellerId: sellerB.id }, update: { name: 'E2E Seller B Shop', category: 'Beverages' }, create: { sellerId: sellerB.id, name: 'E2E Seller B Shop', category: 'Beverages' } });
     await prisma.users.upsert({ where: { email: customerEmail }, update: { password: hash }, create: { email: customerEmail, password: hash, name: 'E2E Customer C', following: [] } });
     const product = await prisma.products.upsert({ where: { slug: 'e2e-test-product' }, update: { shopId: shopA.id, isDeleted: false, status: 'Active', isTestData: true }, create: { title: 'E2E Test Product', slug: 'e2e-test-product', category: 'Beverages', subcategory: 'Soft Drinks', short_description: 'An isolated fixture product for local end-to-end verification.', detailed_description: 'This product is created only by the local E2E fixture script.', highlights: [], stock: 10, sale_price: 100, regular_price: 150, shopId: shopA.id, isTestData: true } });
-    const imageEndpoint = (process.env.E2E_IMAGEKIT_URL_ENDPOINT ?? 'https://ik.imagekit.io/uqyhcdusj').replace(/\/+$/, '');
-    const fixtureImages = [1, 2].map((index) => `${imageEndpoint}/e2e/test-product-${index}.jpg`);
-    for (const [index, url] of fixtureImages.entries()) await prisma.images.upsert({ where: { file_id: `${prefix}test-product-${index + 1}` }, update: { productId: product.id, sellerId: sellerA.id, url }, create: { file_id: `${prefix}test-product-${index + 1}`, url, productId: product.id, sellerId: sellerA.id } });
+    // Fixtures intentionally remain image-less. The ImageKit-style URLs used in
+    // earlier fixtures were placeholders and returned 404 in a browser; the
+    // storefront's no-image placeholder is the behavior under test instead.
+    await prisma.images.deleteMany({ where: { productId: product.id } });
     console.log(JSON.stringify({ sellerAEmail, sellerBEmail, customerEmail, password, productId: product.id, slug: product.slug }));
   }
 } finally { await prisma.$disconnect(); }

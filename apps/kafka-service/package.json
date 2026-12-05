@@ -1,0 +1,29 @@
+{
+  "name": "@./kafka-service",
+  "version": "0.0.1",
+  "private": true,
+  "nx": {
+    "name": "kafka-service",
+    "targets": {
+      "serve": {
+        "executor": "@nx/js:node",
+        "defaultConfiguration": "development",
+        "dependsOn": [
+          "build"
+        ],
+        "options": {
+          "buildTarget": "kafka-service:build",
+          "runBuildTargetDependencies": false
+        },
+        "configurations": {
+          "development": {
+            "buildTarget": "kafka-service:build:development"
+          },
+          "production": {
+            "buildTarget": "kafka-service:build:production"
+          }
+        }
+      }
+    }
+  }
+}

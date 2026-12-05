@@ -1,0 +1,25 @@
+import { chromium, expect } from '@playwright/test';
+const browser = await chromium.launch();
+const page = await browser.newPage();
+const headers = { 'access-control-allow-origin': 'http://localhost:3000', 'access-control-allow-credentials': 'true' };
+const emptyCart = { id: 'test-cart', items: [], itemCount: 0, subtotal: 0 };
+await page.route('**/api/auth/logged-in-user', route => route.fulfill({ headers, json: { user: { id: 'test-user', name: 'Test customer', email: 'test@example.invalid' } } }));
+await page.route('**/api/cart', route => route.fulfill({ headers, json: { cart: emptyCart } }));
+await page.route('**/api/user-events', route => route.fulfill({ headers, json: { success: true } }));
+let complete;
+const responseGate = new Promise(resolve => { complete = resolve; });
+await page.route('**/api/cart/items', async route => {
+  await responseGate;
+  await route.fulfill({ headers, json: { cart: { ...emptyCart, itemCount: 1, subtotal: 15 } } });
+});
+await page.goto('http://localhost:3000/product/pepsi-coke');
+await expect(page.getByRole('link', { name: 'Cart, 0 items' })).toBeVisible();
+await page.getByRole('button', { name: 'Add to cart', exact: true }).click();
+await expect(page.getByRole('link', { name: 'Cart, 1 items' })).toBeVisible();
+await expect(page.getByRole('button', { name: 'Add to cart', exact: true })).toBeDisabled();
+complete();
+await expect(page.getByText('Added to your cart', { exact: true })).toBeVisible();
+await expect(page.getByRole('button', { name: 'View cart', exact: true })).toBeVisible();
+await expect(page.getByRole('link', { name: 'Cart, 1 items' })).toBeVisible();
+console.log('PASS: mocked cart API verifies optimistic header badge, pending state, success toast and View cart action. No database writes.');
+await browser.close();

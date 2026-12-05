@@ -31,10 +31,3 @@ it('switches thumbnails with click and hover and swipes on mobile', () => {
   expect(screen.getByAltText('Product').getAttribute('src')).toContain('two.jpg');
   expect(screen.getByAltText('Product').getAttribute('src')).toContain('tr=w-800');
 });
-it('distinguishes a network error from an empty gallery and retries the same photo', () => {
-  const { container } = render(<ProductImages images={images.slice(0, 1)} title="Product" fallbackLabel="P" variant="detail" />);
-  fireEvent.error(screen.getByAltText('Product'));
-  expect(container.querySelector('[data-state="error"]')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Retry image' }));
-  expect(screen.getByAltText('Product').getAttribute('src')).toContain('one.jpg');
-});

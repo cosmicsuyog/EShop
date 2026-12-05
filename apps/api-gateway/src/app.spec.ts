@@ -99,6 +99,7 @@ describe('API gateway routing', () => {
   let gateway: Server;
   let productUpstream: Server;
   let authUpstream: Server;
+  let orderUpstream: Server;
   let gatewayPort: number;
   let productRequest: {
     url?: string;
@@ -144,9 +145,10 @@ describe('API gateway routing', () => {
         res.status(200).json({ message: 'Password reset successfully.' });
       })
       .listen(0);
+    orderUpstream = express().get('/api/orders', (_req, res) => res.json({ service: 'order', orders: [] })).listen(0);
 
     await Promise.all(
-      [productUpstream, authUpstream].map(
+      [productUpstream, authUpstream, orderUpstream].map(
         (server) =>
           new Promise<void>((resolve, reject) => {
             server.once('listening', resolve);
@@ -157,11 +159,12 @@ describe('API gateway routing', () => {
 
     const productAddress = productUpstream.address();
     const authAddress = authUpstream.address();
+    const orderAddress = orderUpstream.address();
     if (
       !productAddress ||
       typeof productAddress === 'string' ||
       !authAddress ||
-      typeof authAddress === 'string'
+      typeof authAddress === 'string' || !orderAddress || typeof orderAddress === 'string'
     ) {
       throw new Error('The mock upstream did not bind to a TCP address.');
     }
@@ -170,6 +173,7 @@ describe('API gateway routing', () => {
       createApp({
         productServiceUrl: `http://127.0.0.1:${productAddress.port}`,
         authServiceUrl: `http://127.0.0.1:${authAddress.port}`,
+        orderServiceUrl: `http://127.0.0.1:${orderAddress.port}`,
       })
     );
     gateway = gatewayInstance.server;
@@ -178,7 +182,7 @@ describe('API gateway routing', () => {
 
   afterAll(async () => {
     await Promise.all(
-      [gateway, productUpstream, authUpstream]
+      [gateway, productUpstream, authUpstream, orderUpstream]
         .filter((server): server is Server => Boolean(server))
         .map(closeServer)
     );
@@ -211,6 +215,12 @@ describe('API gateway routing', () => {
 
     expect(response.statusCode).toBe(200);
     expect(JSON.parse(response.body)).toEqual({ service: 'auth' });
+  });
+
+  it('proxies order routes to the order service', async () => {
+    const response = await get(gatewayPort, '/order/api/orders');
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse(response.body)).toEqual({ service: 'order', orders: [] });
   });
 
   it('forwards the reset cookie and relays its clearing header', async () => {

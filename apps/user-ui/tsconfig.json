@@ -18,7 +18,8 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@packages/*": ["Packages/*"]
     },
     "outDir": "dist",
     "rootDir": "src",

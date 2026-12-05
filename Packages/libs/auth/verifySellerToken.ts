@@ -1,5 +1,7 @@
-import jwt, { JsonWebTokenError } from 'jsonwebtoken';
+import jwt from 'jsonwebtoken';
 import { AuthError } from '../../error-handler/index.js';
+
+const { JsonWebTokenError } = jwt;
 
 export type SellerTokenUse = 'access' | 'refresh';
 

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import { StoreHeader } from '../../components/StoreHeader';
 import { notFound } from 'next/navigation';
 import ProductImages from '../../components/ProductImages';
 import { ProductBuyControls as ProductPurchaseActions } from '../../components/ProductBuyControls';
@@ -27,7 +28,6 @@ type ProductReview = {
 };
 
 type Product = {
-  isTestData?: boolean;
   id: string;
   images: ProductImage[];
   slug: string;
@@ -252,7 +252,6 @@ export async function generateMetadata({
 
     const image = product.images[0]?.url;
     return {
-      ...(product.isTestData ? { robots: { index: false } } : {}),
       title: `${product.title} | EShop`,
       description: product.short_description,
       openGraph: {
@@ -301,6 +300,7 @@ export default async function ProductPage({
 
   return (
     <main className="store-shell eshop-product-page">
+      <StoreHeader />
       <ProductViewTracker productId={product.id} />
 
       <div className="product-page-container mx-auto max-w-6xl px-4 sm:px-6">
@@ -314,49 +314,51 @@ export default async function ProductPage({
         <div className="pdp-gallery">
           <ProductImages fallbackLabel={product.category.slice(0, 1).toUpperCase()} images={product.images} title={product.title} variant="detail" />
         </div>
-        <div className="pdp-info">
-          <h1 className="text-2xl md:text-3xl font-semibold tracking-normal">{product.title}</h1>
-          {product.brand && <Link className="pdp-brand" href={`/products?brand=${encodeURIComponent(product.brand)}`}>Brand: {product.brand}</Link>}
-          {reviewData.summary.count > 0 && <Link className="product-top-rating" href="#reviews"><StarRating value={reviewData.summary.average} count={reviewData.summary.count} size="md" /><span>({reviewData.summary.count})</span></Link>}
-          <hr />
-          <div className="pdp-price"><strong>{formatPrice(product.sale_price)}</strong>
-            {product.regular_price > product.sale_price && <><del>M.R.P.: {formatPrice(product.regular_price)}</del><span className="product-discount-badge">-{getDiscountPercent(product.sale_price, product.regular_price)}%</span></>}
-          </div>
-          <p className="pdp-tax">Inclusive of all taxes</p>
-          {!!product.highlights?.length && <section className="product-highlights"><h2>About this item</h2><ul>{product.highlights.map(highlight => <li key={highlight}><Check className="h-4 w-4" aria-hidden="true" /><span>{highlight}</span></li>)}</ul></section>}
-          {product.short_description.trim().length >= 10 && <p className="pdp-short-description">{product.short_description}</p>}
-          {!!product.tags.length && <div className="pdp-tags">{product.tags.map(tag => <Link key={tag} href={`/products?tag=${encodeURIComponent(tag)}`}>{tag}</Link>)}</div>}
-        </div>
         <aside className="pdp-buy-column">
-          <div className="pdp-buy-box lg:sticky lg:top-24 rounded-lg border p-4 space-y-3">
-            <strong className="pdp-buy-price">{formatPrice(product.sale_price)}</strong><p className="pdp-tax">Inclusive of all taxes</p>
+          <div className="pdp-details-card">
+            <div className="pdp-info">
+              <p className="pdp-category-label">{[categoryName, subcategoryName].filter(Boolean).join(' · ')}</p>
+              <h1>{product.title}</h1>
+              {product.shops && <p className="pdp-sold-by">Sold by {product.shops.id ? <Link href={`/shop/${product.shops.id}`}>{product.shops.name}</Link> : product.shops.name}</p>}
+              {product.brand && <Link className="pdp-brand" href={`/products?brand=${encodeURIComponent(product.brand)}`}>Brand: {product.brand}</Link>}
+              {reviewData.summary.count > 0 && <Link className="product-top-rating" href="#reviews"><StarRating value={reviewData.summary.average} count={reviewData.summary.count} size="md" /><span>({reviewData.summary.count})</span></Link>}
+              <hr />
+              <div className="pdp-price"><strong>{formatPrice(product.sale_price)}</strong>
+                {product.regular_price > product.sale_price && <><del>M.R.P.: {formatPrice(product.regular_price)}</del><span className="product-discount-badge">-{getDiscountPercent(product.sale_price, product.regular_price)}%</span></>}
+              </div>
+              <p className="pdp-tax">Inclusive of all taxes</p>
+            </div>
+            <div className="pdp-buy-box">
             <ProductPurchaseActions productId={product.id} productSlug={product.slug} stock={product.stock} />
             <p className="pdp-trust"><ShieldCheck className="h-4 w-4" aria-hidden="true" />Secure transaction</p>
             {product.shops && <p className="pdp-trust"><Store className="h-4 w-4" aria-hidden="true" />Sold by {product.shops.id ? <Link href={`/shop/${product.shops.id}`}>{product.shops.name}</Link> : product.shops.name}</p>}
-            {product.shops && <section className="pdp-seller" aria-labelledby="seller-profile-title">
+          </div>
+          </div>
+          {product.shops && <section className="pdp-seller pdp-seller-card" aria-labelledby="seller-profile-title">
               <div className="pdp-seller-heading"><span className="seller-profile-avatar" aria-hidden="true">{product.shops.name.slice(0, 1)}</span><div><h2 id="seller-profile-title">{product.shops.name}</h2>{product.shops.sellers && <p>Sold by {product.shops.sellers.name}</p>}</div></div>
               <dl>{product.shops.address && <div><dt>Location</dt><dd>{product.shops.address}</dd></div>}<div><dt>Hours</dt><dd>{formatOpeningHours(product.shops.opening_hours)}</dd></div>{product.shops.sellers?.createdAt && <div><dt>Member since</dt><dd>{new Date(product.shops.sellers.createdAt).toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' })}</dd></div>}</dl>
               {product.shops.website && /^https?:\/\//i.test(product.shops.website) && <a href={product.shops.website} target="_blank" rel="noopener noreferrer">Visit seller website <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></a>}
               <button type="button" disabled title="Coming soon"><MessageCircle className="h-4 w-4" aria-hidden="true" />Chat with seller</button>
-            </section>}
-          </div>
+          </section>}
         </aside>
+      </article>
       <section className="product-long-details" aria-labelledby="product-details-title">
-        <div className="product-long-details-copy"><h2 id="product-details-title">Product description</h2><SafeDescription html={product.detailed_description} /></div>
+        <div className="product-long-details-copy"><p className="pdp-section-eyebrow">Overview</p><h2 id="product-details-title">About this item</h2>
+          {product.short_description.trim().length >= 10 && <p className="pdp-short-description">{product.short_description}</p>}
+          <SafeDescription html={product.detailed_description} />
+          {!!product.highlights?.length && <section className="product-highlights"><ul>{product.highlights.map(highlight => <li key={highlight}><Check className="h-4 w-4" aria-hidden="true" /><span>{highlight}</span></li>)}</ul></section>}
+        </div>
         <aside className="product-specifications" aria-label="Product specifications"><h3>Specifications</h3>
           {product.brand && <p><span>Brand</span><strong>{product.brand}</strong></p>}
           {product.attributes?.filter(attribute => attribute.value?.trim()).map(attribute => <p key={attribute.key}><span>{attribute.key}</span><strong>{attribute.value}</strong></p>)}
         </aside>
       </section>
-      </article>
 
       <ProductReviews productId={product.id} slug={product.slug} initialItems={reviewData.items} initialSummary={reviewData.summary} initialMyReview={reviewData.myReview} />
 
       {relatedProducts.length >= 2 && <section className="product-related-section" aria-labelledby="product-related-title">
           <div className="product-related-heading">
-            <div>
-              <h2 id="product-related-title">You may also like</h2>
-            </div>
+            <div><p className="pdp-section-eyebrow">More from the catalog</p><h2 id="product-related-title">You may also like</h2></div>
             <Link href="/products">Browse all products</Link>
           </div>
           {relatedProducts.length >= 2 ? <div className="product-related-grid">
@@ -372,16 +374,16 @@ export default async function ProductPage({
                 </div>
                 <p>{related.category}</p>
                 <h3>{related.title}</h3>
-                <StarRating
-                  value={related.rattings}
-                  count={related.reviewCount ?? related.reviews?.length ?? 0}
-                />
                 <strong>{formatPrice(related.sale_price)}</strong>
               </Link>
             ))}
           </div> : null}
       </section>}
 
+      <footer className="store-footer">
+        <span>EShop</span>
+        <Link href="/">Continue shopping</Link>
+      </footer>
       </div>
     </main>
   );

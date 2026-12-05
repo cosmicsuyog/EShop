@@ -7,7 +7,10 @@ import {
   getApiErrorMessage,
   getPostLoginPath,
   loginCustomer,
+  loginCustomerWithGoogle,
 } from '../lib/authApi';
+import { StoreHeader } from '../components/StoreHeader';
+import { GoogleSignInButton } from '../components/GoogleSignInButton';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -16,6 +19,7 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false);
 
   useEffect(() => {
     const logoutState = new URLSearchParams(window.location.search).get(
@@ -56,8 +60,28 @@ export default function LoginPage() {
     }
   };
 
+  const continueWithGoogle = async (
+    credential: string,
+    nonce: string
+  ): Promise<boolean> => {
+    setError('');
+    setIsGoogleSubmitting(true);
+    try {
+      await loginCustomerWithGoogle(credential, nonce);
+      window.dispatchEvent(new Event('auth:session-changed'));
+      router.replace(getPostLoginPath(window.location.search));
+      return true;
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError));
+      return false;
+    } finally {
+      setIsGoogleSubmitting(false);
+    }
+  };
+
   return (
     <main className="store-shell">
+      <StoreHeader />
 
       <section className="auth-panel" aria-labelledby="login-title">
         <p className="catalog-eyebrow">WELCOME BACK</p>
@@ -71,6 +95,14 @@ export default function LoginPage() {
             {notice}
           </p>
         )}
+
+        <GoogleSignInButton
+          disabled={isSubmitting || isGoogleSubmitting}
+          onCredential={continueWithGoogle}
+        />
+        <div className="auth-divider" aria-hidden="true">
+          <span>or continue with email</span>
+        </div>
 
         <form className="auth-form" onSubmit={submit} noValidate>
           <label htmlFor="login-email">Email address</label>
@@ -101,7 +133,7 @@ export default function LoginPage() {
             </p>
           )}
 
-          <button className="auth-submit" disabled={isSubmitting} type="submit">
+          <button className="auth-submit" disabled={isSubmitting || isGoogleSubmitting} type="submit">
             {isSubmitting ? 'Signing in…' : 'Sign in'}
           </button>
         </form>

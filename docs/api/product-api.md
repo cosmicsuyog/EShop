@@ -34,6 +34,19 @@ Product creation validates submitted fields and confirms that referenced image I
 
 See [seller API](seller-api.md) for discount routes and [database design](../architecture/database-design.md) for the product model.
 
+## Customer reviews
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| GET | /product/api/products/:id/reviews?sort=recent\|helpful&rating=1..5&page=1 | Public published reviews, summary, distribution, and viewer vote state |
+| POST | /product/api/products/:id/reviews | Authenticated user creates one review per product |
+| PUT | /product/api/reviews/:reviewId | Owner edits a review |
+| DELETE | /product/api/reviews/:reviewId | Owner deletes a review |
+| POST | /product/api/reviews/:reviewId/helpful | Authenticated user toggles a helpful vote |
+| POST | /product/api/reviews/:reviewId/report | Authenticated user reports SPAM, OFFENSIVE, FAKE, IRRELEVANT, or OTHER |
+
+Helpful votes are idempotent and users cannot vote on their own review. Reports are unique per user/review; a review is hidden after three distinct reports.
+
 ## Review visibility and ownership
 
 Report/helpful actions look up only PUBLISHED reviews of non-deleted products.

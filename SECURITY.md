@@ -14,4 +14,4 @@ The repository has no published release or supported-version policy. Report issu
 
 ## Credential handling
 
-Use local test credentials and the isolated development database. Do not commit .env.local, provider credentials, or live payment secrets. The repository currently has a tracked root .env file; maintainers should review the repository history and remediate any live credentials separately.
+Use local test credentials and the isolated development database. Do not commit `.env`, provider credentials, or live payment secrets. If credentials were ever committed, rotate them and review the repository history before publishing it.

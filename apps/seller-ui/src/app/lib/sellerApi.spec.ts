@@ -1,6 +1,7 @@
 import { sellerApi } from './sellerApi';
 import {
   createSellerShop,
+  createStripeConnectLink,
   getCurrentSeller,
   getSellerApiErrorMessage,
   getSafeSellerProfile,
@@ -91,6 +92,17 @@ describe('seller API client and onboarding validation', () => {
     await expect(createSellerShop(values)).resolves.toEqual(shop);
     expect(post).toHaveBeenCalledWith('/api/create-shop', values);
     expect(post.mock.calls[0][1]).not.toHaveProperty('sellerId');
+  });
+
+  it('uses the reference Stripe Express onboarding route and accepts only a Stripe setup link', async () => {
+    post.mockResolvedValue({ data: { url: 'https://connect.stripe.com/setup/s/example' } } as never);
+    await expect(createStripeConnectLink()).resolves.toMatchObject({
+      url: 'https://connect.stripe.com/setup/s/example',
+    });
+    expect(post).toHaveBeenCalledWith('/api/create-stripe-link', {});
+
+    post.mockResolvedValue({ data: { url: 'https://example.com/setup/s/example' } } as never);
+    await expect(createStripeConnectLink()).rejects.toThrow('unexpected onboarding URL');
   });
 
   it('rejects malformed or sensitive seller profile responses', async () => {

@@ -92,6 +92,15 @@ const parsePriceRange = (value: unknown) => {
   return { gte: min, lte: max };
 };
 
+const parseSearchTerm = (value: unknown) => {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string' || value.length > MAX_SEARCH_LENGTH) {
+    throw new ValidationError(`Search query must be at most ${MAX_SEARCH_LENGTH} characters.`);
+  }
+  const query = value.trim();
+  return query || undefined;
+};
+
 const buildProductFilters = async (
   query: Request['query'],
   offers: boolean,
@@ -100,6 +109,7 @@ const buildProductFilters = async (
   const colors = parseCsv(query.colors, 'Colors');
   const sizes = parseCsv(query.sizes, 'Sizes');
   const priceRange = parsePriceRange(query.priceRange);
+  const searchTerm = parseSearchTerm(query.q);
 
   const filters: ProductWhere = {
     isDeleted: false,
@@ -113,6 +123,14 @@ const buildProductFilters = async (
   if (colors) filters.colors = { hasSome: colors };
   if (sizes) filters.sizes = { hasSome: sizes };
   if (priceRange) filters.sale_price = priceRange;
+  if (searchTerm) {
+    filters.OR = [
+      { title: { contains: searchTerm, mode: 'insensitive' } },
+      { short_description: { contains: searchTerm, mode: 'insensitive' } },
+      { detailed_description: { contains: searchTerm, mode: 'insensitive' } },
+      { brand: { contains: searchTerm, mode: 'insensitive' } },
+    ];
+  }
 
   return filters;
 };

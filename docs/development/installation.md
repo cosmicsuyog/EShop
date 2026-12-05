@@ -24,13 +24,13 @@ npm ci --legacy-peer-deps
 
 ## Configure local environment
 
-Create .env.local from the placeholder file only when it does not already exist:
+Create the root `.env` from the placeholder file only when it does not already exist:
 
 ~~~powershell
-if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
+# Create the private root .env using docs/development/environment-configuration.md.
 ~~~
 
-Edit .env.local with unique local token secrets and required provider settings. The root .env is tracked legacy configuration; do not copy it or use it for database writes. See [environment configuration](environment-configuration.md).
+Edit the root `.env` with unique local token secrets and required provider settings. Keep `DATABASE_URL` pointed at the isolated local MongoDB instance. See [environment configuration](environment-configuration.md).
 
 ## Start MongoDB
 
@@ -72,6 +72,8 @@ In a separate terminal, validate/generate Prisma Client and synchronize the loca
 ~~~
 
 These wrappers verify the exact local MongoDB target before Prisma runs.
+
+A shorter start-to-finish sequence is in [how to run](how-to-run.md).
 
 ## Run the applications
 

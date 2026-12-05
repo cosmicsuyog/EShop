@@ -33,15 +33,15 @@ Auth Service uses Redis for OTP limits, password-reset grants, and refresh-sessi
 docker run --rm --name eshop-redis -p 6379:6379 redis:7-alpine
 ~~~
 
-Set REDIS_DATABASE_URL in .env.local to the local Redis address. The example container does not persist Redis data.
+Set `REDIS_DATABASE_URL` in the root `.env` to the local Redis address. The example container does not persist Redis data.
 
 ## Email
 
-Nodemailer uses the SMTP settings in .env.local. Supply the host, port, user, password, and service value required by your provider. Without working SMTP, customer/seller OTP and password-recovery messages cannot be delivered.
+Nodemailer uses the SMTP settings in the root `.env`. Supply the host, port, user, password, and service value required by your provider. Without working SMTP, customer/seller OTP and password-recovery messages cannot be delivered.
 
 ## Stripe Connect
 
-Use test-mode Stripe credentials only. Configure the server-side secret key, webhook signing secret, and seller UI refresh/return URLs. The application creates seller Connect onboarding and dashboard links; it does not collect customer payments.
+Use test-mode Stripe credentials only. Configure the server-side secret key, seller Connect webhook signing secret, order webhook signing secret, and seller UI refresh/return URLs. Seller Connect onboarding is handled by Auth Service. Order Service creates customer Checkout Sessions and receives payment events directly on port 6004. See [order checkout](order-checkout.md) for webhook setup and payout limitations.
 
 ## ImageKit
 

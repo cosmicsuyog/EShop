@@ -3,143 +3,489 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { Heart, Menu, Search, X } from 'lucide-react';
-import { toast } from 'sonner';
-import { useAuth } from './AuthProvider';
-import { ThemeToggle } from './ThemeToggle';
-import { BagDrawer } from './BagDrawer';
 import { authApi } from '../lib/authApi';
+import { useAuth } from './AuthProvider';
+import { useLayout } from '../../hooks/useLayout';
 
-const pages = [
-  { label: 'Home', href: '/', section: 'top' },
-  { label: 'Products', href: '/products', section: 'shop' },
-  { label: 'Just in', href: '/products#new', section: 'new' },
-  { label: 'Sell', href: '/#sell', section: 'sell' },
-];
-const sellerUrl = process.env.NEXT_PUBLIC_SELLER_SERVER_URI ?? process.env.NEXT_PUBLIC_SELLER_UI_URL ?? 'http://localhost:3001';
+const DEFAULT_LOGO = '/brand/eshop-logo.svg';
 
-function SearchBox({ close }: { close: () => void }) {
-  const [term, setTerm] = useState('');
-  const [matches, setMatches] = useState<{ slug: string; title: string }[]>([]);
-  const [message, setMessage] = useState('');
-  useEffect(() => {
-    const controller = new AbortController();
-    if (!term.trim()) { setMatches([]); setMessage(''); return; }
-    setMatches([]);
-    setMessage('Searching…');
-    const timer = window.setTimeout(async () => {
-      try {
-        const { data } = await authApi.get('/product/api/search-products', { params: { q: term.trim() }, signal: controller.signal });
-        if (!controller.signal.aborted) {
-          setMatches(data.products);
-          setMessage(data.products.length ? '' : 'No matching products.');
-        }
-      } catch {
-        if (!controller.signal.aborted) setMessage('Search is unavailable.');
-      }
-    }, 180);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [term]);
-  return <div className="shell-search" role="search">
-    <Search aria-hidden="true" /><input autoFocus aria-label="Search products" placeholder="Search the collection" type="search" value={term} onChange={e => setTerm(e.target.value)} />
-    <button aria-label="Close search" onClick={close}><X /></button>
-    {term.trim() && <div className="shell-results"><span role="status">{message}</span>{matches.map(item => <Link onClick={close} href={'/product/' + encodeURIComponent(item.slug)} key={item.slug}>{item.title}</Link>)}</div>}
-  </div>;
-}
+const EMPTY_CATEGORIES: string[] = [];
+const isStringArray = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === 'string');
 
-export function StoreHeader() {
-  const pathname = usePathname();
-  const { user, cart, pendingCartQuantity } = useAuth();
-  const [panel, setPanel] = useState<'menu' | 'search' | 'bag' | null>(null);
-  const [small, setSmall] = useState(false);
-  const [section, setSection] = useState('');
-  const [favorites, setFavorites] = useState(0);
-  const nav = useRef<HTMLElement>(null);
-  const links = useRef<HTMLElement>(null);
-  const searchButton = useRef<HTMLButtonElement>(null);
-  const [indicator, setIndicator] = useState({ width: 0, left: 0 });
-  const count = (cart?.itemCount ?? 0) + (user ? pendingCartQuantity ?? 0 : 0);
-  useEffect(() => {
-    const sync = () => {
-      try { const list = JSON.parse(localStorage.getItem('eshop:favorites') ?? '[]'); setFavorites(Array.isArray(list) ? list.length : 0); }
-      catch { setFavorites(0); }
-    };
-    sync();
-    window.addEventListener('storage', sync);
-    window.addEventListener('eshop:favorites-changed', sync);
-    return () => { window.removeEventListener('storage', sync); window.removeEventListener('eshop:favorites-changed', sync); };
-  }, []);
-  useEffect(() => {
-    setPanel(null);
-    const update = () => {
-      setSmall(window.scrollY > 60);
-      let current = pathname === '/' ? 'top' : pathname?.startsWith('/product') ? 'shop' : '';
-      for (const { section: id } of pages) {
-        const element = document.getElementById(id);
-        if (element && element.getBoundingClientRect().top <= 100) current = id;
-      }
-      if (window.location.hash === '#new' && pathname === '/products') current = 'new';
-      if (pathname === '/' && window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) current = 'sell';
-      setSection(current);
-    };
-    update();
-    window.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('hashchange', update);
-    return () => { window.removeEventListener('scroll', update); window.removeEventListener('hashchange', update); };
-  }, [pathname]);
-  useEffect(() => {
-    const measure = () => {
-      const active = links.current?.querySelector<HTMLAnchorElement>('[aria-current]');
-      setIndicator({ left: active?.offsetLeft ?? 0, width: active?.offsetWidth ?? 0 });
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    if (links.current) observer.observe(links.current);
-    return () => observer.disconnect();
-  }, [section]);
-  useEffect(() => {
-    if (!panel || panel === 'bag') return;
-    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') { setPanel(null); nav.current?.querySelector<HTMLButtonElement>('[aria-expanded="true"]')?.focus(); } };
-    const outside = (e: PointerEvent) => { if (!nav.current?.contains(e.target as Node)) setPanel(null); };
-    window.addEventListener('keydown', escape);
-    window.addEventListener('pointerdown', outside);
-    return () => { window.removeEventListener('keydown', escape); window.removeEventListener('pointerdown', outside); };
-  }, [panel]);
-  const account = user ? <Link className="shell-avatar" href="/account" aria-label={'Account: ' + user.name}>{user.name.slice(0,1).toUpperCase()}</Link> : <><Link href="/login">Sign in</Link><Link href="/register">Create account</Link></>;
-  const navigation = pages.map(item => <Link key={item.section} href={item.href} aria-current={section === item.section ? 'location' : undefined} onClick={() => setPanel(null)}>{item.label}</Link>);
-  return <>
-    <header ref={nav} className="shell-nav" data-home={pathname === '/'} data-small={small} data-search={panel === 'search'}>
-      <Link className="shell-logo" href="/" aria-label="eshop home"><i />eshop</Link>
-      <nav className="shell-links" ref={links} aria-label="Main"><span aria-hidden="true" style={{ width: indicator.width, transform: 'translateX(' + indicator.left + 'px)' }} />{navigation}</nav>
-      <div className="shell-actions">
-        <button ref={searchButton} className="shell-pill" aria-label="Search" aria-expanded={panel === 'search'} onClick={() => setPanel(panel === 'search' ? null : 'search')}><Search /></button>
-        {panel === 'search' && <SearchBox close={() => { setPanel(null); searchButton.current?.focus(); }} />}
-        <Link className="shell-pill" aria-label={'Favorites, ' + favorites + ' items'} href="/favorites"><Heart /><span>{favorites}</span></Link>
-        <button className="shell-pill" aria-label={'Cart, ' + count + ' items'} onClick={() => setPanel('bag')}>Bag<span>{count}</span></button>
-        <div className="shell-account">{account}</div>
-        <ThemeToggle />
-        <button className="shell-pill shell-burger" aria-label="Menu" aria-expanded={panel === 'menu'} aria-controls="mobile-navigation" onClick={() => setPanel(panel === 'menu' ? null : 'menu')}>{panel === 'menu' ? <X /> : <Menu />}</button>
-      </div>
-      {panel === 'menu' && <nav className="shell-mobile" id="mobile-navigation" aria-label="Mobile navigation">{navigation}{account}</nav>}
-    </header>
-    {panel === 'bag' && <BagDrawer onClose={() => setPanel(null)} />}
-  </>;
-}
+type SearchSuggestion = {
+  id: string;
+  title: string;
+  slug: string;
+  price: number;
+  image: string | null;
+};
 
-export function StoreFooter() {
-  const { user, clearSession } = useAuth();
+const isSearchSuggestion = (value: unknown): value is SearchSuggestion => {
+  if (!value || typeof value !== 'object') return false;
+  const item = value as Record<string, unknown>;
+  return typeof item.id === 'string' && typeof item.title === 'string' &&
+    typeof item.slug === 'string' && typeof item.price === 'number' &&
+    (typeof item.image === 'string' || item.image === null);
+};
+
+export function StoreHeader({
+  searchTerm = '',
+  initialCategories = EMPTY_CATEGORIES,
+}: {
+  searchTerm?: string;
+  initialCategories?: string[];
+}) {
   const router = useRouter();
-  async function signOut() {
-    try { await authApi.post('/api/auth/logout-user'); clearSession(); router.replace('/login?logout=success'); }
-    catch { toast.error('Could not sign out. Please try again.'); }
-  }
-  return <footer className="shell-footer" id="sell"><div className="shell-foot-inner">
-    <div className="shell-columns">
-      <div><h2>eshop</h2><p>Thoughtful finds, everyday. A marketplace for things worth keeping.</p></div>
-      <div><h3>Pages</h3><Link href="/">Home</Link><Link href="/products">Products</Link><Link href="/products#new">Just in</Link><a href={sellerUrl + '/signup'}>Open your shop</a></div>
-      <div><h3>Account</h3><Link href="/favorites">Saved items</Link><Link href="/cart">Your bag</Link>{user ? <button onClick={signOut}>Sign out</button> : <Link href="/login">Sign in</Link>}</div>
-    </div>
-    <div className="shell-wordmark" aria-hidden="true">eshop</div>
-    <div className="shell-legal"><span>© {new Date().getFullYear()} eshop</span><span>Prices in Indian rupees.</span></div>
-  </div></footer>;
+  const pathname = usePathname();
+  const { user, status, cart, clearSession } = useAuth();
+  const { data: layout } = useLayout();
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const [favoriteCount, setFavoriteCount] = useState(0);
+  const [isDepartmentsOpen, setIsDepartmentsOpen] = useState(false);
+  const [categories, setCategories] = useState(initialCategories);
+  const [categoriesLoading, setCategoriesLoading] = useState(false);
+  const [categoriesError, setCategoriesError] = useState(false);
+  const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
+  const [subcategoriesByCategory, setSubcategoriesByCategory] = useState<
+    Record<string, string[]>
+  >({});
+  const [loadingSubcategories, setLoadingSubcategories] = useState<string | null>(null);
+  const [subcategoryError, setSubcategoryError] = useState<string | null>(null);
+  const [searchValue, setSearchValue] = useState(searchTerm);
+  const [suggestions, setSuggestions] = useState<SearchSuggestion[]>([]);
+  const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
+  const [isSuggestionsLoading, setIsSuggestionsLoading] = useState(false);
+  const departmentsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setCategories(initialCategories);
+  }, [initialCategories]);
+
+  useEffect(() => {
+    setSearchValue(searchTerm);
+  }, [searchTerm]);
+
+  useEffect(() => {
+    const query = searchValue.trim();
+    if (query.length < 2) {
+      setSuggestions([]);
+      setIsSuggestionsLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setIsSuggestionsLoading(true);
+      try {
+        const gatewayUrl = process.env.NEXT_PUBLIC_API_GATEWAY_URL ?? 'http://localhost:8000';
+        const endpoint = new URL('/product/api/search-products', gatewayUrl);
+        endpoint.searchParams.set('q', query);
+        const response = await fetch(endpoint, { signal: controller.signal });
+        const payload: unknown = await response.json();
+        if (!response.ok || !payload || typeof payload !== 'object' || !('products' in payload) || !Array.isArray(payload.products)) {
+          throw new Error('Invalid search suggestions response');
+        }
+        setSuggestions(payload.products.filter(isSearchSuggestion));
+      } catch (error) {
+        if ((error as { name?: string }).name !== 'AbortError') setSuggestions([]);
+      } finally {
+        if (!controller.signal.aborted) setIsSuggestionsLoading(false);
+      }
+    }, 220);
+
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [searchValue]);
+
+  useEffect(() => {
+    if (layout?.categories?.length) setCategories(layout.categories);
+  }, [layout?.categories]);
+
+  useEffect(() => {
+    const syncFavorites = () => {
+      try {
+        const saved: unknown = JSON.parse(localStorage.getItem('eshop:favorites') ?? '[]');
+        setFavoriteCount(Array.isArray(saved) ? saved.length : 0);
+      } catch { setFavoriteCount(0); }
+    };
+    syncFavorites();
+    window.addEventListener('eshop:favorites-changed', syncFavorites);
+    return () => window.removeEventListener('eshop:favorites-changed', syncFavorites);
+  }, []);
+
+  useEffect(() => {
+    if (!isDepartmentsOpen) return;
+
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsDepartmentsOpen(false);
+        setExpandedCategory(null);
+      }
+    };
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (!departmentsRef.current?.contains(event.target as Node)) {
+        setIsDepartmentsOpen(false);
+        setExpandedCategory(null);
+      }
+    };
+
+    document.addEventListener('keydown', closeOnEscape);
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    return () => {
+      document.removeEventListener('keydown', closeOnEscape);
+      document.removeEventListener('pointerdown', closeOnOutsideClick);
+    };
+  }, [isDepartmentsOpen]);
+
+  const loadCategories = async () => {
+    if (categories.length > 0 || categoriesLoading) return;
+    setCategoriesLoading(true);
+    setCategoriesError(false);
+    try {
+      const gatewayUrl =
+        process.env.NEXT_PUBLIC_API_GATEWAY_URL ?? 'http://localhost:8000';
+      const response = await fetch(
+        new URL('/product/api/categories', gatewayUrl),
+        { cache: 'no-store' }
+      );
+      const payload: unknown = await response.json();
+      if (
+        !response.ok ||
+        !payload ||
+        typeof payload !== 'object' ||
+        !('success' in payload) ||
+        payload.success !== true ||
+        !('categories' in payload)
+      ) {
+        throw new Error('Invalid categories response');
+      }
+      const receivedCategories = payload.categories;
+      if (!isStringArray(receivedCategories)) {
+        throw new Error('Invalid categories response');
+      }
+      setCategories(receivedCategories);
+    } catch {
+      setCategoriesError(true);
+    } finally {
+      setCategoriesLoading(false);
+    }
+  };
+
+  const loadSubcategories = async (category: string) => {
+    setExpandedCategory(category);
+    setSubcategoryError(null);
+    if (category in subcategoriesByCategory || loadingSubcategories === category) {
+      return;
+    }
+
+    setLoadingSubcategories(category);
+    try {
+      const gatewayUrl =
+        process.env.NEXT_PUBLIC_API_GATEWAY_URL ?? 'http://localhost:8000';
+      const endpoint = new URL('/product/api/subcategories', gatewayUrl);
+      endpoint.searchParams.set('category', category);
+      const response = await fetch(endpoint, { cache: 'no-store' });
+      const payload: unknown = await response.json();
+      if (
+        !response.ok ||
+        !payload ||
+        typeof payload !== 'object' ||
+        !('success' in payload) ||
+        payload.success !== true ||
+        !('subcategories' in payload)
+      ) {
+        throw new Error('Invalid subcategories response');
+      }
+      const receivedSubcategories = payload.subcategories;
+      if (!isStringArray(receivedSubcategories)) {
+        throw new Error('Invalid subcategories response');
+      }
+      setSubcategoriesByCategory((current) => ({
+        ...current,
+        [category]: receivedSubcategories,
+      }));
+    } catch {
+      setSubcategoryError(category);
+    } finally {
+      setLoadingSubcategories(null);
+    }
+  };
+
+  const categoryHref = (category: string, subcategory?: string) => {
+    // Keep this in the same URL format consumed by CatalogProductListing.
+    const query = new URLSearchParams({ categories: category });
+    if (subcategory) query.set('subcategory', subcategory);
+    if (searchTerm) query.set('q', searchTerm);
+    return `/products?${query.toString()}`;
+  };
+
+  const signOut = async () => {
+    setIsSigningOut(true);
+    try {
+      await authApi.post('/api/auth/logout-user');
+      clearSession();
+      router.replace('/login?logout=success');
+    } catch {
+      clearSession();
+      router.replace('/login?logout=failed');
+    } finally {
+      setIsSigningOut(false);
+    }
+  };
+
+  return (
+    <header className="store-header">
+      <div className="store-header-main">
+        <div className="store-brand-group">
+          <Link className="store-brand" href="/" aria-label="EShop home">
+            <img className="store-brand-image" src={layout?.logo || DEFAULT_LOGO} alt="EShop" />
+          </Link>
+          <span className="store-header-note">Thoughtful finds, everyday.</span>
+        </div>
+
+        <div className="market-search-wrap">
+        <form action="/products" className="market-search" method="get" onSubmit={() => setIsSuggestionsOpen(false)} role="search">
+          <label className="visually-hidden" htmlFor="market-search">
+            Search products
+          </label>
+          <input
+            autoComplete="off"
+            value={searchValue}
+            id="market-search"
+            maxLength={100}
+            name="q"
+            placeholder="Search the collection…"
+            type="search"
+            onChange={(event) => { setSearchValue(event.target.value); setIsSuggestionsOpen(true); }}
+            onFocus={() => setIsSuggestionsOpen(true)}
+          />
+          <button aria-label="Search" type="submit">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <circle cx="10.8" cy="10.8" r="6.4" />
+              <path d="m16 16 4.2 4.2" />
+            </svg>
+          </button>
+        </form>
+        {isSuggestionsOpen && searchValue.trim().length >= 2 && (
+          <div className="market-search-suggestions" role="listbox" aria-label="Product suggestions">
+            {isSuggestionsLoading ? <p>Searching the catalog…</p> : suggestions.length > 0 ? (
+              <>
+                {suggestions.map((suggestion) => (
+                  <Link
+                    href={`/product/${encodeURIComponent(suggestion.slug)}`}
+                    key={suggestion.id}
+                    onClick={() => setIsSuggestionsOpen(false)}
+                    role="option"
+                  >
+                    {suggestion.image ? <img src={suggestion.image} alt="" /> : <span className="market-search-suggestion-placeholder" aria-hidden="true" />}
+                    <span><b>{suggestion.title}</b><small>₹{new Intl.NumberFormat('en-IN').format(suggestion.price)}</small></span>
+                  </Link>
+                ))}
+                <Link className="market-search-all-results" href={`/products?q=${encodeURIComponent(searchValue.trim())}`} onClick={() => setIsSuggestionsOpen(false)}>View all results for “{searchValue.trim()}”</Link>
+              </>
+            ) : <p>No matching products yet.</p>}
+          </div>
+        )}
+        </div>
+
+        <nav className="auth-header-actions" aria-label="Account">
+          <a
+            className="auth-header-link open-shop-link"
+            href={`${process.env.NEXT_PUBLIC_SELLER_SERVER_URI ?? process.env.NEXT_PUBLIC_SELLER_UI_URL ?? 'http://localhost:3001'}/signup`}
+          >
+            Open a shop
+          </a>
+          <Link
+            aria-label={`Cart, ${cart?.itemCount ?? 0} items`}
+            className="auth-header-link cart-header-link"
+            href="/cart"
+          >
+            Cart{' '}
+            <span className="cart-count">{cart?.itemCount ?? 0}</span>
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h8a2 2 0 0 0 1.9-1.5L21 8H6" />
+              <path d="M9 8v9m6-9v9" />
+              <path d="M7 8h14l-1 11H9L7 8Z" />
+            </svg>
+          </Link>
+          {status === 'loading' ? (
+            <span className="auth-header-status" role="status">
+              Checking account…
+            </span>
+          ) : user ? (
+            <>
+              <Link className="auth-header-link account-header-link" href="/profile">
+                <span className="account-header-icon" aria-hidden="true">
+                  {user.name.slice(0, 1).toUpperCase()}
+                </span>
+                <span className="account-header-copy">
+                  <span>Hello,</span>
+                  <strong>{user.name.split(' ')[0]}</strong>
+                </span>
+              </Link>
+              <button
+                className="auth-header-link auth-sign-out"
+                disabled={isSigningOut}
+                onClick={signOut}
+                type="button"
+              >
+                {isSigningOut ? 'Signing out…' : 'Sign out'}
+              </button>
+            </>
+          ) : (
+            <>
+              <Link
+                className="auth-header-link account-header-link"
+                href="/login"
+              >
+                <span className="account-header-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24">
+                    <circle cx="12" cy="8" r="3.2" />
+                    <path d="M5.5 20a6.5 6.5 0 0 1 13 0" />
+                  </svg>
+                </span>
+                <span className="account-header-copy">
+                  <span>Hello,</span>
+                  <strong>Sign in</strong>
+                </span>
+              </Link>
+              <Link
+                className="auth-header-link create-account-link"
+                href="/register"
+              >
+                Create account
+              </Link>
+            </>
+          )}
+        </nav>
+      </div>
+
+      <nav className="store-nav" aria-label="Main navigation">
+        <div className="department-menu-wrap" ref={departmentsRef}>
+          <button
+            aria-controls="department-menu"
+            aria-expanded={isDepartmentsOpen}
+            className="department-link"
+            onClick={() => {
+              const nextOpen = !isDepartmentsOpen;
+              setIsDepartmentsOpen(nextOpen);
+              if (nextOpen) void loadCategories();
+              else setExpandedCategory(null);
+            }}
+            type="button"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+            <span>All departments</span>
+            <span className="department-chevron" aria-hidden="true">⌄</span>
+          </button>
+          {isDepartmentsOpen && (
+            <div
+              className="department-menu"
+              id="department-menu"
+              aria-label="Browse departments"
+            >
+              {categoriesLoading && categories.length === 0 ? (
+                <p className="department-menu-state" role="status">
+                  Loading departments…
+                </p>
+              ) : categoriesError && categories.length === 0 ? (
+                <div className="department-menu-state" role="status">
+                  <span>Departments are temporarily unavailable.</span>
+                  <button type="button" onClick={() => void loadCategories()}>
+                    Try again
+                  </button>
+                </div>
+              ) : categories.length === 0 ? (
+                <p className="department-menu-state" role="status">
+                  No departments yet.
+                </p>
+              ) : (
+                <ul>
+                  {categories.map((category) => {
+                    const isExpanded = expandedCategory === category;
+                    const subcategories = subcategoriesByCategory[category] ?? [];
+                    return (
+                      <li key={category}>
+                        <div
+                          className={`department-category-row${isExpanded ? ' is-expanded' : ''}`}
+                          onMouseEnter={() => void loadSubcategories(category)}
+                        >
+                          <Link
+                            href={categoryHref(category)}
+                            onClick={() => setIsDepartmentsOpen(false)}
+                          >
+                            {category}
+                          </Link>
+                          <button
+                            aria-expanded={isExpanded}
+                            aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${category} subcategories`}
+                            onClick={() => {
+                              if (isExpanded) setExpandedCategory(null);
+                              else void loadSubcategories(category);
+                            }}
+                            type="button"
+                          >
+                            <span aria-hidden="true">›</span>
+                          </button>
+                        </div>
+                        {isExpanded && (
+                          <div className="department-subcategories">
+                            {loadingSubcategories === category ? (
+                              <p role="status">Loading…</p>
+                            ) : subcategoryError === category ? (
+                              <button
+                                className="department-retry"
+                                onClick={() => void loadSubcategories(category)}
+                                type="button"
+                              >
+                                Could not load. Try again
+                              </button>
+                            ) : subcategories.length > 0 ? (
+                              subcategories.map((subcategory) => (
+                                <Link
+                                  href={categoryHref(category, subcategory)}
+                                  key={subcategory}
+                                  onClick={() => setIsDepartmentsOpen(false)}
+                                >
+                                  {subcategory}
+                                </Link>
+                              ))
+                            ) : (
+                              <p>No subcategories available.</p>
+                            )}
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+        <div className="store-nav-links">
+          <Link aria-current={pathname === '/' ? 'page' : undefined} className={pathname === '/' ? 'is-active' : undefined} href="/">Home</Link>
+          <Link aria-current={pathname.startsWith('/product') ? 'page' : undefined} className={pathname.startsWith('/product') ? 'is-active' : undefined} href="/products">Products</Link>
+          <Link href="/#top-shops">Top shops</Link>
+          <Link href="/#top-offers">Top offers</Link>
+          <a
+            href={`${
+              process.env.NEXT_PUBLIC_SELLER_SERVER_URI ?? process.env.NEXT_PUBLIC_SELLER_UI_URL ?? 'http://localhost:3001'
+            }/signup`}
+          >
+            Become a seller
+          </a>
+        </div>
+        <div className="store-nav-quick-links" aria-label="Shopping shortcuts">
+          <Link aria-label={`Favorites, ${favoriteCount} items`} href="/favorites" title="Favorites"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" /></svg><span>{favoriteCount}</span></Link>
+          <Link aria-label={`Cart, ${cart?.itemCount ?? 0} items`} href="/cart" title="Shopping bag"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6L5 8Z" /><path d="M9 9V6a3 3 0 0 1 6 0v3" /></svg><span>{cart?.itemCount ?? 0}</span></Link>
+        </div>
+      </nav>
+    </header>
+  );
 }

@@ -1,11 +1,13 @@
 import { request, type Server } from 'node:http';
 import jwt from 'jsonwebtoken';
+import redis from 'Packages/libs/redis/index.js';
 import prisma from '@packages/libs/prisma/index.js';
 import { createApp } from '../app.js';
 
 describe('seller discount code routes', () => {
   let server: Server;
   let port: number;
+  const redisGet = jest.mocked(redis.get);
   const findSeller = jest.mocked(prisma.sellers.findUnique);
   const findShop = jest.mocked(prisma.shops.findUnique);
   const findDiscount = jest.mocked(prisma.discount_codes.findUnique);
@@ -30,9 +32,11 @@ describe('seller discount code routes', () => {
   };
 
   const sellerToken = (id = sellerId, role: 'seller' | 'user' = 'seller') =>
-    jwt.sign({ id, role, tokenUse: 'access' }, accessTokenSecret, {
-      expiresIn: '1h',
-    });
+    jwt.sign(
+      { id, jti: `product-session-${id}`, role, tokenUse: 'access' },
+      accessTokenSecret,
+      { expiresIn: '1h' }
+    );
 
   const sendRequest = (
     method: 'GET' | 'POST' | 'DELETE',
@@ -107,6 +111,10 @@ describe('seller discount code routes', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    redisGet.mockImplementation((key: string) => {
+      const match = key.match(/^seller_refresh_session:product-session-(.+)$/);
+      return Promise.resolve(match ? match[1] : null);
+    });
     findSeller.mockResolvedValue(sellerPayload as any);
     findShop.mockResolvedValue({ id: shopId } as any);
   });

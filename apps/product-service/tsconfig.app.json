@@ -9,7 +9,8 @@
   },
   "include": [
     "src/**/*.ts",
-    "../../Packages/**/*.ts"
+    "../../Packages/**/*.ts",
+    "../../generated/**/*.ts"
   ],
   "exclude": [
     "out-tsc",

@@ -58,7 +58,7 @@ describe('seller onboarding pages', () => {
       React.createElement(SellerProductsPage)
     );
 
-    expect(markup).toContain('Your products');
+    expect(markup).toContain('All Products');
     expect(markup).toContain('Checking seller session and loading products');
   });
 
@@ -67,7 +67,7 @@ describe('seller onboarding pages', () => {
       React.createElement(NewSellerProductPage)
     );
 
-    expect(markup).toContain('Add a product');
+    expect(markup).toContain('Create Product');
     expect(markup).toContain('Checking seller session');
   });
 

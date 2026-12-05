@@ -1,0 +1,16 @@
+{
+  "name": "@./chatting-service",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "nx": {
+    "name": "chatting-service",
+    "projectType": "application",
+    "sourceRoot": "apps/chatting-service/src",
+    "targets": {
+      "build": { "executor": "@nx/esbuild:esbuild", "options": { "platform": "node", "outputPath": "apps/chatting-service/dist", "format": ["cjs"], "bundle": true, "main": "apps/chatting-service/src/main.ts", "tsConfig": "apps/chatting-service/tsconfig.app.json", "external": ["express", "cookie-parser", "cors", "ioredis", "kafkajs", "ws", "@prisma/client"], "esbuildOptions": { "sourcemap": true, "outExtension": { ".js": ".cjs" } } } },
+      "serve": { "executor": "@nx/js:node", "dependsOn": ["build"], "options": { "buildTarget": "chatting-service:build", "runBuildTargetDependencies": false } },
+      "test": { "options": { "passWithNoTests": true } }
+    }
+  }
+}

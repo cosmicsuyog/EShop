@@ -17,10 +17,7 @@ module.exports = {
     //     ...createGlobPatternsForDependencies(__dirname)
   ],
   theme: {
-    extend: {
-      colors: Object.fromEntries(['bg','sf','ink','mut','ln','ac','on-ac','pk','mn','k1','k2','k3','k4','k5','k6'].map(token => [token, 'var(--' + token + ')'])),
-      fontFamily: { sans: ['var(--font-geist)', 'system-ui', 'sans-serif'] },
-    },
+    extend: {},
   },
   plugins: [],
 };

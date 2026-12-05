@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { useAuth } from '../components/AuthProvider';
+import { StoreHeader } from '../components/StoreHeader';
 import { getAccountRouteRedirect } from '../lib/routeAccess';
 
 export default function AccountPage() {
@@ -19,6 +20,7 @@ export default function AccountPage() {
 
   return (
     <main className="store-shell">
+      <StoreHeader />
 
       {status === 'loading' ? (
         <section className="auth-panel" role="status">

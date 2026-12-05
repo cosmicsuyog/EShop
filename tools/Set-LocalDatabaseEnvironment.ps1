@@ -1,16 +1,16 @@
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$localEnvironmentPath = Join-Path $repoRoot '.env.local'
+$localEnvironmentPath = Join-Path $repoRoot '.env'
 if (-not (Test-Path -LiteralPath $localEnvironmentPath -PathType Leaf)) {
-  throw 'Missing .env.local. Copy .env.example and configure the isolated local database first.'
+  throw 'Missing .env. Copy .env.example and configure the isolated local database first.'
 }
 
 $databaseLine = Get-Content -LiteralPath $localEnvironmentPath | Where-Object {
   $_ -match '^\s*DATABASE_URL\s*='
 } | Select-Object -Last 1
 if (-not $databaseLine) {
-  throw '.env.local must define DATABASE_URL for the isolated development database.'
+  throw '.env must define DATABASE_URL for the isolated development database.'
 }
 
 $databaseUrl = ($databaseLine.Substring($databaseLine.IndexOf('=') + 1)).Trim()
@@ -43,8 +43,10 @@ $allowedLocalKeys = @(
   'DATABASE_URL', 'REDIS_DATABASE_URL', 'ACCESS_TOKEN_SECRET',
   'REFRESH_TOKEN_SECRET', 'USER_UI_ORIGIN', 'SELLER_UI_ORIGIN',
   'NEXT_PUBLIC_API_GATEWAY_URL', 'API_GATEWAY_URL',
+  'NEXT_PUBLIC_GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_ID',
   'NEXT_PUBLIC_USER_UI_URL', 'NEXT_PUBLIC_SELLER_UI_URL',
-  'AUTH_SERVICE_URL', 'PRODUCT_SERVICE_URL', 'SMTP_HOST', 'SMTP_PORT',
+  'AUTH_SERVICE_URL', 'PRODUCT_SERVICE_URL', 'ORDER_SERVICE_URL', 'ORDER_SERVICE_PORT',
+  'ORDER_STRIPE_WEBHOOK_SECRET', 'PLATFORM_FEE_BPS', 'SMTP_HOST', 'SMTP_PORT',
   'SMTP_SERVICE', 'SMTP_USER', 'SMTP_PASS', 'IMAGEKIT_PRIVATE_KEY',
   'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_REFRESH_URL',
   'STRIPE_RETURN_URL'
@@ -62,6 +64,6 @@ foreach ($line in Get-Content -LiteralPath $localEnvironmentPath) {
   }
 }
 
-# Set the validated value last so dotenv loading cannot replace it with the
-# legacy root .env value or a previously inherited environment variable.
+# Set the validated value last so a previously inherited environment variable
+# cannot replace the isolated local database URL.
 [Environment]::SetEnvironmentVariable('DATABASE_URL', $databaseUrl, 'Process')

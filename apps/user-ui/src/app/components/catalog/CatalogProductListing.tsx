@@ -2,13 +2,13 @@
 
 import Link from 'next/link';
 import { Star } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { authApi } from '../../lib/authApi';
 import { ProductCardTools } from '../ProductCardTools';
 import ProductImages from '../ProductImages';
 import { ProductQuickAdd } from '../ProductQuickAdd';
+import { StoreHeader } from '../StoreHeader';
 import { CatalogPagination } from './CatalogPagination';
 import { ProductSkeleton } from './ProductSkeleton';
 import { getCategoryNames } from '@packages/types/categories';
@@ -24,15 +24,19 @@ export type CatalogProduct = {
   stock: number;
   sale_price: number;
   regular_price?: number;
+  shopId?: string;
   rattings?: number;
+  ratingAverage?: number;
+  ratingCount?: number;
   colors?: string[];
   sizes?: string[];
 };
 
 type CategoriesResponse = { categories?: string[] };
-type ProductsResponse = { products?: CatalogProduct[]; pagination?: { totalPages?: number } };
+type ProductsResponse = { products?: CatalogProduct[]; pagination?: { total?: number; totalPages?: number } };
 
 const LIMIT = 12;
+const PRICE_MAX = 5000;
 const COLORS = [
   ['black', '#000000'], ['red', '#ef4444'], ['green', '#22c55e'],
   ['blue', '#2563eb'], ['yellow', '#facc15'], ['magenta', '#d946ef'], ['cyan', '#22d3ee'],
@@ -44,15 +48,16 @@ const parseRange = (value: string | null): [number, number] => {
   const parts = value?.split(',').map(Number) ?? [];
   return parts.length === 2 && parts.every((part) => Number.isFinite(part))
     ? [Math.max(0, parts[0]), Math.max(0, parts[1])]
-    : [0, 1199];
+    : [0, PRICE_MAX];
 };
 
-function buildQuery(priceRange: [number, number], categories: string[], colors: string[], sizes: string[], page: number) {
+function buildQuery(priceRange: [number, number], categories: string[], colors: string[], sizes: string[], searchTerm: string, page: number) {
   const params = new URLSearchParams();
   params.set('priceRange', priceRange.join(','));
   if (categories.length > 0) params.set('categories', categories.join(','));
   if (colors.length > 0) params.set('colors', colors.join(','));
   if (sizes.length > 0) params.set('sizes', sizes.join(','));
+  if (searchTerm) params.set('q', searchTerm);
   params.set('page', page.toString());
   params.set('limit', LIMIT.toString());
   return params;
@@ -61,7 +66,9 @@ function buildQuery(priceRange: [number, number], categories: string[], colors: 
 export function ProductCard({ product }: { product: CatalogProduct }) {
   const category = product.category ?? 'Uncategorized';
   const images = product.images ?? [];
-  const rating = typeof product.rattings === 'number' ? product.rattings : 0;
+  const rating = typeof product.ratingAverage === 'number'
+    ? product.ratingAverage
+    : typeof product.rattings === 'number' ? product.rattings : 0;
   return (
     <article className="product-card">
       <div className="product-card-art">
@@ -75,7 +82,10 @@ export function ProductCard({ product }: { product: CatalogProduct }) {
           <p className="product-category">{category}{product.subcategory ? ` / ${product.subcategory}` : ''}</p>
           <h3>{product.title}</h3>
           <p className="product-description">{product.short_description ?? 'Thoughtful finds from EShop sellers.'}</p>
-          <div className="product-card-footer"><strong>{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(product.sale_price)}</strong><span className="product-rating"><Star aria-hidden="true" className="product-rating-icon is-filled" /> {rating.toFixed(1)}</span></div>
+          <div className="product-card-footer">
+            <strong>{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(product.sale_price)}</strong>
+            {rating > 0 ? <span className="product-rating"><Star aria-hidden="true" className="product-rating-icon is-filled" /> {rating.toFixed(1)}</span> : null}
+          </div>
         </div>
       </Link>
       <div className="product-card-actions"><ProductQuickAdd productId={product.id} productSlug={product.slug} stock={product.stock} /></div>
@@ -86,11 +96,11 @@ export function ProductCard({ product }: { product: CatalogProduct }) {
 export function CatalogProductListing({ endpoint, title }: { endpoint: '/product/api/get-filtered-products' | '/product/api/get-filtered-offers'; title: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const hydrated = useRef(false);
   const [isHydrated, setIsHydrated] = useState(false);
   const [isProductLoading, setIsProductLoading] = useState(false);
-  const [priceRange, setPriceRange] = useState<[number, number]>([0, 1199]);
-  const [tempPriceRange, setTempPriceRange] = useState<[number, number]>([0, 1199]);
+  const [priceRange, setPriceRange] = useState<[number, number]>([0, PRICE_MAX]);
+  const [tempPriceRange, setTempPriceRange] = useState<[number, number]>([0, PRICE_MAX]);
+  const searchTerm = searchParams.get('q')?.trim().slice(0, 100) ?? '';
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedSizes, setSelectedSizes] = useState<string[]>([]);
   const [selectedColors, setSelectedColors] = useState<string[]>([]);
@@ -100,13 +110,17 @@ export function CatalogProductListing({ endpoint, title }: { endpoint: '/product
 
   const { data: categoryData, isLoading: categoriesLoading } = useQuery({
     queryKey: ['catalog-categories'],
-    queryFn: async () => (await authApi.get<CategoriesResponse>('/product/api/get-categories')).data,
+    queryFn: async () => {
+      const gatewayUrl = process.env.NEXT_PUBLIC_API_GATEWAY_URL ?? 'http://localhost:8000';
+      const response = await fetch(new URL('/product/api/get-categories', gatewayUrl), { credentials: 'include' });
+      if (!response.ok) throw new Error('Could not load catalog categories.');
+      return await response.json() as CategoriesResponse;
+    },
     staleTime: 1000 * 60 * 30,
   });
   const categories = useMemo(() => categoryData?.categories?.length ? categoryData.categories : getCategoryNames(), [categoryData]);
 
   useEffect(() => {
-    if (hydrated.current) return;
     const range = parseRange(searchParams.get('priceRange'));
     setPriceRange(range);
     setTempPriceRange(range);
@@ -115,22 +129,46 @@ export function CatalogProductListing({ endpoint, title }: { endpoint: '/product
     setSelectedSizes(parseCsv(searchParams.get('sizes')));
     const parsedPage = Number(searchParams.get('page'));
     setPage(Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1);
-    hydrated.current = true;
     setIsHydrated(true);
   }, [searchParams]);
 
   useEffect(() => {
     if (!isHydrated) return;
-    const params = buildQuery(priceRange, selectedCategories, selectedColors, selectedSizes, page);
+    const params = buildQuery(priceRange, selectedCategories, selectedColors, selectedSizes, searchTerm, page);
     router.replace(`${endpoint.endsWith('offers') ? '/offers' : '/products'}?${params.toString()}`, { scroll: false });
     let cancelled = false;
     const load = async () => {
       setIsProductLoading(true);
       try {
-        const response = await authApi.get<ProductsResponse>(`${endpoint}?${params.toString()}`);
+        const requestEndpoint = searchTerm && endpoint === '/product/api/get-filtered-products'
+          ? '/product/api/products'
+          : endpoint;
+        const requestParams = new URLSearchParams(params);
+        if (requestEndpoint === '/product/api/products') {
+          requestParams.delete('priceRange');
+          requestParams.delete('categories');
+          requestParams.delete('colors');
+          requestParams.delete('sizes');
+        }
+        const gatewayUrl = process.env.NEXT_PUBLIC_API_GATEWAY_URL ?? 'http://localhost:8000';
+        const response = await fetch(
+          new URL(`${requestEndpoint}?${requestParams.toString()}`, gatewayUrl),
+          { credentials: 'include' },
+        );
+        if (!response.ok) throw new Error(`Catalog request failed with HTTP ${response.status}.`);
+        const data = await response.json() as ProductsResponse;
         if (!cancelled) {
-          setProducts(response.data.products ?? []);
-          setTotalPages(Math.max(1, response.data.pagination?.totalPages ?? 1));
+          const publicProducts = data.products ?? [];
+          const filteredProducts = requestEndpoint === '/product/api/products'
+            ? publicProducts.filter((product) => {
+              const hasCategory = selectedCategories.length === 0 || selectedCategories.includes(product.category ?? '');
+              const hasColor = selectedColors.length === 0 || product.colors?.some((color) => selectedColors.includes(color.toLowerCase()));
+              const hasSize = selectedSizes.length === 0 || product.sizes?.some((size) => selectedSizes.includes(size));
+              return hasCategory && hasColor && hasSize && product.sale_price >= priceRange[0] && product.sale_price <= priceRange[1];
+            })
+            : publicProducts;
+          setProducts(filteredProducts);
+          setTotalPages(Math.max(1, data.pagination?.totalPages ?? 1));
         }
       } catch (error) {
         if (!cancelled) {
@@ -144,28 +182,42 @@ export function CatalogProductListing({ endpoint, title }: { endpoint: '/product
     };
     void load();
     return () => { cancelled = true; };
-  }, [endpoint, isHydrated, page, priceRange, router, selectedCategories, selectedColors, selectedSizes, title]);
+  }, [endpoint, isHydrated, page, priceRange, router, searchTerm, selectedCategories, selectedColors, selectedSizes, title]);
 
   const toggle = (values: string[], setter: (next: string[]) => void, value: string) => {
     setter(values.includes(value) ? values.filter((item) => item !== value) : [...values, value]);
     setPage(1);
   };
 
+  const clearFilters = () => {
+    setPriceRange([0, PRICE_MAX]);
+    setTempPriceRange([0, PRICE_MAX]);
+    setSelectedCategories([]);
+    setSelectedColors([]);
+    setSelectedSizes([]);
+    setPage(1);
+  };
+
+  const visibleTitle = searchTerm ? `Search results for “${searchTerm}”` : title;
+
   return (
     <main className="store-shell catalog-v2-page">
+      <StoreHeader />
       <div className="catalog-v2-inner">
         <header className="catalog-v2-header">
-          <h1>{title}</h1>
-          <div className="catalog-v2-breadcrumb"><Link href="/">Home</Link><span aria-hidden="true">·</span><span>{title}</span></div>
+          <h1>{visibleTitle}</h1>
+          <div className="catalog-v2-breadcrumb"><Link href="/">Home</Link><span aria-hidden="true">·</span><span>{visibleTitle}</span></div>
         </header>
-        <section className="catalog-v2-layout" aria-label={`${title} filters and results`}>
+        <section className="catalog-v2-layout" aria-label={`${visibleTitle} filters and results`}>
           <aside className="catalog-v2-sidebar">
-            <section><h2>Price filter</h2><div className="catalog-v2-range"><div className="catalog-v2-range-track" /><input aria-label="Minimum price" max={1199} min={0} onChange={(event) => setTempPriceRange([Math.min(Number(event.target.value), tempPriceRange[1]), tempPriceRange[1]])} type="range" value={tempPriceRange[0]} /><input aria-label="Maximum price" max={1199} min={0} onChange={(event) => setTempPriceRange([tempPriceRange[0], Math.max(Number(event.target.value), tempPriceRange[0])])} type="range" value={tempPriceRange[1]} /></div><div className="catalog-v2-range-values"><span>${tempPriceRange[0]}</span><span>${tempPriceRange[1]}</span></div><button className="catalog-v2-apply" onClick={() => { setPriceRange(tempPriceRange); setPage(1); }} type="button">Apply</button></section>
+            <div className="catalog-v2-filter-heading"><h2>Filter products</h2><button type="button" onClick={clearFilters}>Clear</button></div>
+            <section><h2>Price range</h2><div className="catalog-v2-range"><div className="catalog-v2-range-track" /><input aria-label="Minimum price" max={PRICE_MAX} min={0} onChange={(event) => setTempPriceRange([Math.min(Number(event.target.value), tempPriceRange[1]), tempPriceRange[1]])} type="range" value={tempPriceRange[0]} /><input aria-label="Maximum price" max={PRICE_MAX} min={0} onChange={(event) => setTempPriceRange([tempPriceRange[0], Math.max(Number(event.target.value), tempPriceRange[0])])} type="range" value={tempPriceRange[1]} /></div><div className="catalog-v2-range-values"><span>₹{tempPriceRange[0].toLocaleString('en-IN')}</span><span>₹{tempPriceRange[1].toLocaleString('en-IN')}</span></div><button className="catalog-v2-apply" onClick={() => { setPriceRange(tempPriceRange); setPage(1); }} type="button">Apply price</button></section>
             <FilterSection title="Categories" loading={categoriesLoading} values={categories} selected={selectedCategories} onToggle={(value) => toggle(selectedCategories, setSelectedCategories, value)} />
             <FilterSection title="Filter by color" values={COLORS.map(([label]) => label)} selected={selectedColors} onToggle={(value) => toggle(selectedColors, setSelectedColors, value)} swatches={COLORS} />
             <FilterSection title="Filter by size" values={SIZES} selected={selectedSizes} onToggle={(value) => toggle(selectedSizes, setSelectedSizes, value)} />
           </aside>
-          <div className="catalog-v2-results" id="new">
+          <div className={`catalog-v2-results${searchTerm ? ' is-search-results' : ''}`}>
+            {searchTerm ? <p className="catalog-v2-result-summary">Matching items for <strong>“{searchTerm}”</strong></p> : null}
             {isProductLoading ? <ProductSkeleton /> : products.length > 0 ? <div className="catalog-v2-grid">{products.map((product) => <ProductCard key={product.id} product={product} />)}</div> : <p className="catalog-message">No products found!</p>}
             <CatalogPagination onChange={setPage} page={page} totalPages={totalPages} />
           </div>

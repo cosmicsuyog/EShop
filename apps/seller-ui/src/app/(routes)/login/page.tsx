@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { PasswordInput } from '../../components/PasswordInput';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useState } from 'react';
 import { SellerHeader } from '../../components/SellerHeader';
@@ -60,7 +61,7 @@ export default function SellerLoginPage() {
           />
 
           <label htmlFor="seller-login-password">Password</label>
-          <input
+          <PasswordInput
             autoComplete="current-password"
             id="seller-login-password"
             onChange={(event) => setPassword(event.target.value)}

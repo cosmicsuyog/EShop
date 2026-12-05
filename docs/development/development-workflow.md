@@ -47,4 +47,4 @@ Review schema behavior and tests before committing. MongoDB schema synchronizati
 
 ## Pull requests
 
-Keep changes focused, add or update tests with behavior changes, update relevant documentation, run affected checks, and review git diff --check. Never include .env.local, generated build output, test reports, or real credentials. See [contributing](../../CONTRIBUTING.md).
+Keep changes focused, add or update tests with behavior changes, update relevant documentation, run affected checks, and review git diff --check. Never include `.env` credentials, generated build output, test reports, or real credentials. See [contributing](../../CONTRIBUTING.md).

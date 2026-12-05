@@ -237,6 +237,37 @@ describe('seller authentication and owned-shop routes', () => {
     });
   });
 
+  it('rejects an existing normalized email before sending OTP', async () => {
+    sellerFindUnique.mockResolvedValue({ id: SELLER_A } as never);
+    const response = await send('POST', '/api/seller-registration', {}, {
+      ...sellerProfile, email: ' SELLER@EXAMPLE.COM ', password: 'password',
+    });
+    expect(response.statusCode).toBe(409);
+    expect(JSON.parse(response.body).message).toContain('already exists with this email');
+    expect(sellerFindUnique).toHaveBeenCalledWith({ where: { email: 'seller@example.com' }, select: { id: true } });
+  });
+
+  it('allows the same name and phone with a different email', async () => {
+    sellerFindUnique.mockResolvedValue(null);
+    sellerCreate.mockResolvedValue({ ...sellerProfile, email: 'another@example.com' } as never);
+    const response = await send('POST', '/api/verify-seller', {}, {
+      ...sellerProfile, email: ' ANOTHER@EXAMPLE.COM ', password: 'password', otp: '123456',
+    });
+    expect(response.statusCode).toBe(201);
+    expect(sellerCreate).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ email: 'another@example.com', name: sellerProfile.name, phone_number: sellerProfile.phone_number }) }));
+  });
+
+  it('does not mislabel a Stripe constraint failure as duplicate email', async () => {
+    sellerFindUnique.mockResolvedValue(null);
+    sellerCreate.mockRejectedValue({ code: 'P2002', meta: { target: 'sellers_stripeId_key' } });
+    const response = await send('POST', '/api/verify-seller', {}, {
+      ...sellerProfile, password: 'password', otp: '123456',
+    });
+    expect(response.statusCode).toBe(409);
+    expect(response.body).not.toContain('already exists with this email');
+    expect(response.body).toContain('configuration conflict');
+  });
+
   it('verifies an OTP, creates a seller, and returns only safe profile data', async () => {
     sellerFindUnique.mockResolvedValue(null);
     sellerCreate.mockResolvedValue(sellerProfile as never);

@@ -20,6 +20,8 @@ declare module 'axios' {
 
 const refreshExcludedPaths = new Set([
   '/api/login-user',
+  '/api/login-google',
+  '/api/google-sign-in-challenge',
   '/api/user-registration',
   '/api/verify-registration',
   '/api/forgot-password-user',
@@ -116,6 +118,31 @@ export const loginCustomer = async (email: string, password: string) => {
   const { data } = await authApi.post<{ user?: unknown }>('/api/login-user', {
     email,
     password,
+  });
+  const user = getSafeUserProfile(data.user);
+  if (!user) {
+    throw new Error('The authentication service returned an invalid user.');
+  }
+  return user;
+};
+
+export const requestGoogleSignInChallenge = async () => {
+  const { data } = await authApi.post<{ nonce?: unknown }>(
+    '/api/google-sign-in-challenge'
+  );
+  if (typeof data.nonce !== 'string' || !/^[A-Za-z0-9_-]{40,64}$/.test(data.nonce)) {
+    throw new Error('The authentication service returned an invalid sign-in challenge.');
+  }
+  return data.nonce;
+};
+
+export const loginCustomerWithGoogle = async (
+  credential: string,
+  nonce: string
+) => {
+  const { data } = await authApi.post<{ user?: unknown }>('/api/login-google', {
+    credential,
+    nonce,
   });
   const user = getSafeUserProfile(data.user);
   if (!user) {

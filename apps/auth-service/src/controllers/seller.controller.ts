@@ -240,7 +240,15 @@ export const verifySeller = async (
     });
   } catch (error) {
     if (isUniqueConstraintError(error)) {
-      return next(new ConflictError('Seller already exists with this email.'));
+      const email = parseSellerRegistration(req.body).email;
+      const existing = await prisma.sellers.findUnique({
+        where: { email },
+        select: { id: true },
+      }).catch(() => null);
+      if (existing) {
+        return next(new ConflictError('Seller already exists with this email.'));
+      }
+      return next(new ConflictError('Seller registration could not be completed due to an account configuration conflict. Please contact support.'));
     }
     return next(error);
   }

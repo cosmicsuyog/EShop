@@ -120,7 +120,7 @@ describe('seller product API client', () => {
     await deleteSellerProductImage('imagekit-file_123');
     expect(deleteRequest).toHaveBeenCalledWith(
       '/product/api/delete-product-image',
-      { data: { fileId: 'imagekit-file_123' } }
+      { params: { fileId: 'imagekit-file_123' } }
     );
   });
 

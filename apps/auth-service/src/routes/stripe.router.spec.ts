@@ -22,6 +22,7 @@ jest.mock('@packages/libs/prisma/index.js', () => ({
   default: {
     sellers: {
       findUnique: jest.fn(),
+      findFirst: jest.fn(),
       update: jest.fn(),
     },
     users: {
@@ -54,6 +55,7 @@ describe('Stripe Connect onboarding, status, and webhook routes', () => {
   let server: Server;
   let port: number;
   const sellerFindUnique = jest.mocked(prisma.sellers.findUnique);
+  const sellerFindFirst = jest.mocked(prisma.sellers.findFirst);
   const sellerUpdate = jest.mocked(prisma.sellers.update);
   const redisGet = jest.mocked(redis.get);
 
@@ -183,7 +185,7 @@ describe('Stripe Connect onboarding, status, and webhook routes', () => {
       } as any);
 
       mockedAxios.post.mockImplementation(async (url: string) => {
-        if (url.includes('/v1/accounts')) {
+        if (url.includes('/v2/core/accounts')) {
           return { data: { id: 'acct_new_12345' } } as any;
         }
         if (url.includes('/v1/account_links')) {
@@ -213,6 +215,13 @@ describe('Stripe Connect onboarding, status, and webhook routes', () => {
         where: { id: SELLER_ID },
         data: { stripeId: 'acct_new_12345' },
       });
+      const createAccountCall = mockedAxios.post.mock.calls.find(([url]) => url === 'https://api.stripe.com/v2/core/accounts');
+      expect(createAccountCall?.[1]).toMatchObject({
+        contact_email: 'seller@example.com',
+        identity: { country: 'us', entity_type: 'individual' },
+        dashboard: 'express',
+        configuration: { merchant: { capabilities: { card_payments: { requested: true } } } },
+      });
     });
 
     it('reuses existing Stripe account if seller already has stripeId', async () => {
@@ -241,6 +250,32 @@ describe('Stripe Connect onboarding, status, and webhook routes', () => {
       const parsed = JSON.parse(response.body);
       expect(parsed.url).toBe('https://connect.stripe.com/setup/s/existing_url');
       // Should NOT call accounts.create or seller.update since it already exists
+      expect(sellerUpdate).not.toHaveBeenCalled();
+    });
+
+    it('ignores client-provided return destinations', async () => {
+      sellerFindUnique.mockResolvedValue({ id: SELLER_ID, stripeId: 'acct_existing_99999' } as any);
+      mockedAxios.post.mockResolvedValue({ data: { object: 'account_link', url: 'https://connect.stripe.com/setup/s/example' } } as any);
+
+      const response = await sendRequest('POST', '/api/create-stripe-link', {
+        token: tokenFor(SELLER_ID),
+        body: { refresh_url: 'https://example.com/steal', return_url: 'https://example.com/steal' },
+      });
+
+      expect(response.statusCode).toBe(201);
+      const linkCall = mockedAxios.post.mock.calls.find(([url]) => url === 'https://api.stripe.com/v1/account_links');
+      expect(linkCall?.[1]).not.toContain('example.com%2Fsteal');
+    });
+
+    it('explains when platform Connect registration is missing', async () => {
+      sellerFindUnique.mockResolvedValue({ id: SELLER_ID, email: 'seller@example.com', country: 'US', stripeId: null } as any);
+      mockedAxios.post.mockRejectedValue({
+        response: { data: { error: { message: "You can only create new accounts if you've signed up for Connect" } } },
+      });
+
+      const response = await sendRequest('POST', '/api/create-stripe-link', { token: tokenFor(SELLER_ID) });
+      expect(response.statusCode).toBe(400);
+      expect(JSON.parse(response.body).message).toContain('Complete Connect registration');
       expect(sellerUpdate).not.toHaveBeenCalled();
     });
   });
@@ -407,7 +442,7 @@ describe('Stripe Connect onboarding, status, and webhook routes', () => {
       const now = Math.floor(Date.now() / 1000);
       const validSig = createSignature(payload, now);
 
-      sellerFindUnique.mockResolvedValueOnce({
+      sellerFindFirst.mockResolvedValueOnce({
         id: SELLER_ID,
         stripeId: 'acct_webhook_test_123',
       } as any);

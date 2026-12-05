@@ -54,4 +54,8 @@ Run npm run test:e2e:user-ui -- isolated-smoke.spec.ts. Playwright starts Next d
 
 Screenshot specs use helpers/screenshot-images.ts: ik.imagekit.io and its Next image-optimizer requests return fixtures/product.jpg, a small copy of an existing catalog image. Screenshot reports must state **images were stubbed**. Auth and product APIs are never mocked by this helper. Do not use it for real image-delivery checks.
 
+### Homepage motion diagnostics
+
+In a development or test server only, `?motion=force` overrides the browser reduced-motion preference and `?loader=1` forces the homepage loader even after it has run in that tab. Production builds ignore both flags. Run `node scripts/diagnose-home-anim.mjs` against the isolated storefront (`E2E_USER_UI_ORIGIN=http://localhost:3100`) to write frames and measured state to `test-output/home-anim/`.
+
 Focused HTTP command: npx nx test gateway-e2e-real --runInBand --testPathPattern=review-actions --skipNxCache (Jest's installed version uses singular testPathPattern). Load the repository local DB environment first via tools/Set-LocalDatabaseEnvironment.ps1. The test checks isTestData, creates dedicated temporary fixture customers/reviews, removes only those records, and restores the fixture product's original aggregate/deletion fields after each test and afterAll.

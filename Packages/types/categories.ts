@@ -26,7 +26,7 @@ export const CATALOG_CATEGORIES: readonly CategoryDefinition[] = [
   { name: 'Accessories', slug: 'accessories', subcategories: ['Bags'], attributeSuggestions: ['Material', 'Colour'] },
   { name: 'Kitchen', slug: 'kitchen', subcategories: ['Coffee & Tea'], attributeSuggestions: ['Material', 'Capacity'] },
   { name: 'Personal Care', slug: 'personal-care', subcategories: ['Hand Care'], attributeSuggestions: ['Volume', 'Ingredients'] },
-  { name: 'Home & Living', slug: 'home-living', subcategories: [], attributeSuggestions: ['Material', 'Dimensions'] },
+  { name: 'Home & Living', slug: 'home-living', subcategories: ['Soft Furnishings', 'Lighting', 'Drinkware'], attributeSuggestions: ['Material', 'Dimensions'] },
   { name: 'Fashion', slug: 'fashion', subcategories: ['Men', 'Women', 'Kids', 'Footwear'], attributeSuggestions: ['Size', 'Colour', 'Material'] },
   { name: 'Sports & Fitness', slug: 'sports-fitness', subcategories: ['Fitness', 'Outdoor', 'Team Sports', 'Accessories'], attributeSuggestions: ['Size', 'Material'] },
 ] as const;

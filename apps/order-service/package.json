@@ -1,0 +1,34 @@
+{
+  "name": "@./order-service",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "nx": {
+    "name": "order-service",
+    "projectType": "application",
+    "sourceRoot": "apps/order-service/src",
+    "targets": {
+      "build": {
+        "executor": "@nx/esbuild:esbuild",
+        "options": {
+          "platform": "node",
+          "outputPath": "apps/order-service/dist",
+          "format": ["cjs"],
+          "bundle": true,
+          "main": "apps/order-service/src/main.ts",
+          "tsConfig": "apps/order-service/tsconfig.app.json",
+          "external": ["express", "ioredis", "@prisma/client"],
+          "assets": [{ "input": "apps/order-service/src/utils/email-templates", "glob": "*.ejs", "output": "utils/email-templates" }],
+          "esbuildOptions": { "sourcemap": true, "outExtension": { ".js": ".cjs" } }
+        }
+      },
+      "serve": {
+        "executor": "@nx/js:node",
+        "defaultConfiguration": "development",
+        "dependsOn": ["build"],
+        "options": { "buildTarget": "order-service:build", "runBuildTargetDependencies": false, "watch": false },
+        "configurations": { "development": { "buildTarget": "order-service:build" } }
+      }
+    }
+  }
+}

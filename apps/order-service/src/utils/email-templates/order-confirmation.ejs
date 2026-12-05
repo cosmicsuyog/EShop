@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Order confirmed</title></head>
+<body style="margin:0;background:#ffffff;color:#102d38;font:16px/1.5 Arial,sans-serif">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;color:#102d38"><tr><td align="center" style="padding:32px 16px;background:#ffffff">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;color:#102d38;border:1px solid #e3e9ec;border-radius:12px">
+      <tr><td style="padding:28px 32px;border-bottom:1px solid #e3e9ec"><strong style="font-size:24px;color:#102d38">EShop</strong></td></tr>
+      <tr><td style="padding:28px 32px;color:#102d38"><h1 style="margin:0 0 12px;color:#102d38;font-size:25px">Order confirmed</h1>
+        <p>Hi <%= order.user.name %>, your payment was received. Your order reference is <strong><%= order.id %></strong>.</p>
+        <table role="presentation" width="100%" cellpadding="8" cellspacing="0" style="border-collapse:collapse;color:#102d38">
+          <% order.items.forEach(function(item) { %>
+          <tr><td style="border-bottom:1px solid #e3e9ec"><%= item.title %> × <%= item.quantity %></td><td align="right" style="border-bottom:1px solid #e3e9ec">$<%= ((item.subtotalCents-item.discountCents)/100).toFixed(2) %></td></tr>
+          <% }); %>
+          <tr><td><strong>Total paid</strong></td><td align="right"><strong>$<%= total %></strong></td></tr>
+        </table>
+        <p><strong>Delivery address</strong><br><%= order.shippingAddress %></p>
+        <p style="color:#58717c;font-size:13px">You can review the latest status in your EShop account.</p>
+      </td></tr>
+    </table>
+  </td></tr></table>
+</body>
+</html>

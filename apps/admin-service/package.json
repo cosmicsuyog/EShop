@@ -1,0 +1,32 @@
+{
+  "name": "@./admin-service",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "nx": {
+    "name": "admin-service",
+    "projectType": "application",
+    "sourceRoot": "apps/admin-service/src",
+    "targets": {
+      "build": {
+        "executor": "@nx/esbuild:esbuild",
+        "options": {
+          "platform": "node",
+          "outputPath": "apps/admin-service/dist",
+          "format": ["cjs"],
+          "bundle": true,
+          "main": "apps/admin-service/src/main.ts",
+          "tsConfig": "apps/admin-service/tsconfig.app.json",
+          "external": ["express", "ioredis", "@prisma/client"],
+          "esbuildOptions": { "sourcemap": true, "outExtension": { ".js": ".cjs" } }
+        }
+      },
+      "serve": {
+        "executor": "@nx/js:node",
+        "dependsOn": ["build"],
+        "options": { "buildTarget": "admin-service:build", "runBuildTargetDependencies": false }
+      },
+      "test": { "options": { "passWithNoTests": true } }
+    }
+  }
+}

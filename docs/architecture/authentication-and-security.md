@@ -9,6 +9,7 @@ This document describes implemented controls visible in the current source. It i
 - Customer tokens include a session version. Password reset increments the persisted version so previously issued customer sessions fail validation.
 - Seller access tokens are tied to the active Redis refresh session and seller identity.
 - Browser clients send cookies with credentialed requests and attempt token refresh after an authenticated request receives 401.
+- Customer Google sign-in uses the Google Identity Services button. Auth Service issues a short-lived, one-time nonce, then verifies the signed ID token against Google's public signing keys, expected issuer and configured audience, expiry, verified email, and that nonce before it associates the account with Google's stable `sub` identifier and issues the normal EShop cookies. This follows Google's [ID token validation requirements](https://developers.google.com/identity/openid-connect/openid-connect#validating_an_id_token). The credential is posted to the backend and is not saved in browser storage.
 
 Because cookies use SameSite=None, deployments need a deliberate CSRF strategy. The current code checks the expected storefront Origin for customer refresh/logout and restricts CORS to configured storefront origins, but these checks should not be treated as comprehensive CSRF protection for every mutation.
 
@@ -26,9 +27,11 @@ Validation is route-specific; do not infer that every request field across all s
 
 The gateway and Auth Service allow the configured customer and seller origins with credentials. The gateway configures request rate limiting. Keep backend service ports private in deployed environments and use HTTPS for public traffic.
 
+Google sign-in requires a Web client ID configured as `NEXT_PUBLIC_GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_ID`. The server checks the storefront `Origin` on the sign-in route. Configure authorized JavaScript origins in Google Cloud for each environment.
+
 ## Secrets and local setup
 
-Use .env.local for local configuration. It is ignored by Git, and the guarded Prisma/Nx wrappers allowlist configuration and enforce the isolated local MongoDB URL before launching commands. Never put live credentials in .env.example or documentation.
+Use the root `.env` for local configuration. The guarded Prisma/Nx wrappers allowlist configuration and enforce the isolated local MongoDB URL before launching commands. Never put live credentials in `.env.example` or documentation.
 
 A root .env file is tracked in this repository. Its contents are intentionally not reproduced here. Review repository history and remove/rotate any live credentials through a separate security remediation before public distribution; .gitignore does not untrack an already tracked file.
 

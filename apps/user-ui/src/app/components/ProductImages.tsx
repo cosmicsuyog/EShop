@@ -181,7 +181,7 @@ export default function ProductImages({
         }
         touchStart.current = null;
       }}>
-      <div className="product-image-frame" data-state={!selectedImage ? 'empty' : selectedImageFailed ? 'error' : 'image'}>
+      <div className="product-image-frame">
         {selectedImage && !selectedImageFailed ? (
           variant === 'detail' ? (
             <ImageZoom
@@ -205,16 +205,7 @@ export default function ProductImages({
             />
           )
         ) : (
-          <>
-            <ProductImagePlaceholder title={title} variant={variant} />
-            {selectedImageFailed && variant === 'detail' && (
-              <button className="gallery-retry" type="button" onClick={() => setFailedImages(current => {
-                const next = new Set(current);
-                next.delete(selectedIndex);
-                return next;
-              })}>Retry image</button>
-            )}
-          </>
+          <ProductImagePlaceholder title={title} variant={variant} />
         )}
       </div>
 

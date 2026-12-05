@@ -23,12 +23,7 @@ export const createStripeConnectLink = async (
 ) => {
   try {
     const sellerId = getAuthenticatedSellerId(req);
-    const { refresh_url, return_url } = req.body || {};
-
-    const { url, data } = await stripeService.createAccountLink(sellerId, {
-      refresh_url,
-      return_url,
-    });
+    const { url, data } = await stripeService.createAccountLink(sellerId);
 
     return res.status(201).json({
       success: true,
