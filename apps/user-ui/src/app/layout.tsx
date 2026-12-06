@@ -1,6 +1,7 @@
 import './global.css';
 import { AuthProvider } from './components/AuthProvider';
 import { QueryProvider } from './components/QueryProvider';
+import { WebSocketProvider } from '../context/websocket-context';
 
 export const metadata = {
   title: 'EShop | Product Catalog',
@@ -16,7 +17,9 @@ export default function RootLayout({
     <html lang="en">
       <body>
         <QueryProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider>
+            <WebSocketProvider>{children}</WebSocketProvider>
+          </AuthProvider>
         </QueryProvider>
       </body>
     </html>

@@ -1,8 +1,9 @@
 import type { IncomingMessage as HttpIncomingMessage, Server } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
+import type { Producer } from 'kafkajs';
 import prisma from '@packages/libs/prisma/index.js';
 import redis from '@packages/libs/redis/index.js';
-import { clearUnseenCount, getUnseenCount } from '@packages/libs/redis/message.redis.js';
+import { clearUnseenCount, getUnseenCount, incrementUnseenCount } from '@packages/libs/redis/message.redis.js';
 import { verifySellerToken } from '@packages/libs/auth/verifySellerToken.js';
 import { verifyUserToken } from '@packages/libs/auth/verifyUserToken.js';
 import { createKafkaClient } from '@packages/utils/kafka/index.js';
@@ -10,7 +11,15 @@ import type { ChatMessagePayload, IncomingMessage, SenderType, WsEvent } from '@
 
 const MAX_MESSAGE_LENGTH = 4_000;
 const connectedUsers = new Map<string, WebSocket>();
-const producer = createKafkaClient().producer();
+let producer: Producer | null = null;
+let producerConnected = false;
+
+const useLocalPersistenceFallback = process.env.NODE_ENV !== 'production';
+
+const getProducer = () => {
+  if (!producer) producer = createKafkaClient().producer();
+  return producer;
+};
 
 const cookieValue = (request: HttpIncomingMessage, name: string) => {
   const cookies = request.headers.cookie?.split(';').map((value) => value.trim()) ?? [];
@@ -40,8 +49,6 @@ const send = (socket: WebSocket | undefined, event: WsEvent) => {
 
 export async function createWebSocketServer(server: Server) {
   const wss = new WebSocketServer({ noServer: true });
-  await producer.connect();
-  console.log('Kafka producer connected');
 
   server.on('upgrade', async (request, socket, head) => {
     const auth = await authenticate(request);
@@ -89,6 +96,18 @@ export async function createWebSocketServer(server: Server) {
           content: data.messageBody.trim(),
           createdAt: new Date().toISOString(),
         };
+        if (producerConnected) {
+          await getProducer().send({ topic: process.env.KAFKA_CHAT_TOPIC?.trim() || 'chat.new_message', messages: [{ key: payload.conversationId, value: JSON.stringify(payload) }] });
+        } else if (useLocalPersistenceFallback) {
+          await prisma.$transaction([
+            prisma.message.create({ data: { ...payload, createdAt: new Date(payload.createdAt) } }),
+            prisma.conversationGroup.update({ where: { id: payload.conversationId }, data: { updatedAt: new Date() } }),
+          ]);
+          await incrementUnseenCount(receiverType, data.toUserId, payload.conversationId);
+        } else {
+          throw new Error('Chat service is reconnecting to its message transport.');
+        }
+
         const receiverSocketKey = socketKey(receiverType, data.toUserId);
         send(connectedUsers.get(receiverSocketKey), { type: 'NEW_MESSAGE', payload });
         send(ws, { type: 'NEW_MESSAGE', payload });
@@ -99,7 +118,6 @@ export async function createWebSocketServer(server: Server) {
           type: 'UNSEEN_COUNT_UPDATE',
           payload: { conversationId: payload.conversationId, count },
         });
-        await producer.send({ topic: process.env.KAFKA_CHAT_TOPIC?.trim() || 'chat.new_message', messages: [{ key: payload.conversationId, value: JSON.stringify(payload) }] });
       } catch (error) {
         console.error('Error processing websocket message', error);
       }
@@ -114,8 +132,20 @@ export async function createWebSocketServer(server: Server) {
     ws.on('error', (error) => console.error('WebSocket error', error));
   });
 
+  try {
+    await getProducer().connect();
+    producerConnected = true;
+    console.log('Kafka producer connected');
+  } catch (error) {
+    if (useLocalPersistenceFallback) {
+      console.warn('Kafka unavailable; using direct message persistence for local development.', error);
+    } else {
+      throw error;
+    }
+  }
+
   console.log('WebSocket server ready');
   return wss;
 }
 
-export const disconnectChatProducer = () => producer.disconnect();
+export const disconnectChatProducer = () => producer?.disconnect() ?? Promise.resolve();

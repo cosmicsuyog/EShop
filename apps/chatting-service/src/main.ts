@@ -20,13 +20,14 @@ app.use(errorMiddleware);
 const server = http.createServer(app);
 const port = Number(process.env.CHATTING_SERVICE_PORT) || 6006;
 const bootstrap = async () => {
-  try {
-    await createWebSocketServer(server);
-  } catch (error) {
-    console.error('Chat WebSocket server failed to start:', error);
-  }
-  void startConsumer().catch((error: unknown) => console.error('Chat consumer failed to start:', error));
+  // The HTTP API must remain available while Kafka reconnects. Conversation
+  // creation is an ordinary request and should not become a gateway 502 just
+  // because the live-message transport is temporarily unavailable.
   server.listen(port, () => console.log(`Chatting service listening on http://localhost:${port}`));
+  void createWebSocketServer(server).catch((error: unknown) =>
+    console.error('Chat WebSocket server failed to start:', error)
+  );
+  void startConsumer().catch((error: unknown) => console.error('Chat consumer failed to start:', error));
 };
 void bootstrap();
 

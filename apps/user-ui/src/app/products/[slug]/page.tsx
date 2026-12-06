@@ -4,6 +4,7 @@ import { StoreHeader } from '../../components/StoreHeader';
 import { notFound } from 'next/navigation';
 import ProductImages from '../../components/ProductImages';
 import { ProductBuyControls as ProductPurchaseActions } from '../../components/ProductBuyControls';
+import { ProductChatButton } from '../../components/ProductChatButton';
 import { ProductViewTracker } from '../../components/ProductViewTracker';
 import { SafeDescription } from '../../lib/safeDescription';
 import { formatPrice, getDiscountPercent } from '../../lib/productFormatting';
@@ -11,7 +12,7 @@ import { formatPrice, getDiscountPercent } from '../../lib/productFormatting';
 import { StarRating } from '../../components/ProductRatingBreakdown';
 import { ProductReviews } from '../../components/ProductReviews';
 import { findCategory } from '@packages/types/categories';
-import { ArrowUpRight, Check, Store, ShieldCheck, MessageCircle } from 'lucide-react';
+import { ArrowUpRight, Check, Store, ShieldCheck } from 'lucide-react';
 
 type ProductReview = {
   id: string;
@@ -338,7 +339,7 @@ export default async function ProductPage({
               <div className="pdp-seller-heading"><span className="seller-profile-avatar" aria-hidden="true">{product.shops.name.slice(0, 1)}</span><div><h2 id="seller-profile-title">{product.shops.name}</h2>{product.shops.sellers && <p>Sold by {product.shops.sellers.name}</p>}</div></div>
               <dl>{product.shops.address && <div><dt>Location</dt><dd>{product.shops.address}</dd></div>}<div><dt>Hours</dt><dd>{formatOpeningHours(product.shops.opening_hours)}</dd></div>{product.shops.sellers?.createdAt && <div><dt>Member since</dt><dd>{new Date(product.shops.sellers.createdAt).toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' })}</dd></div>}</dl>
               {product.shops.website && /^https?:\/\//i.test(product.shops.website) && <a href={product.shops.website} target="_blank" rel="noopener noreferrer">Visit seller website <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></a>}
-              <button type="button" disabled title="Coming soon"><MessageCircle className="h-4 w-4" aria-hidden="true" />Chat with seller</button>
+              <ProductChatButton sellerId={product.shops.sellers?.id} productSlug={product.slug} />
           </section>}
         </aside>
       </article>
