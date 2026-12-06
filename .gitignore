@@ -8,9 +8,14 @@ out-tsc
 # dependencies
 node_modules
 
-# Local development database configuration
-/.env
-.env.local
+# Local environment configuration and secrets. Commit only redacted examples.
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+!**/.env.*.example
 
 # IDEs and editors
 /.idea
