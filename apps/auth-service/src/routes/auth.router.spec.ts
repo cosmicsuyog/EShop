@@ -9,6 +9,8 @@ jest.mock('../controllers/auth.controller', () => {
 
   return {
     loginUser: handler,
+    loginUserWithGoogle: handler,
+    createGoogleSignInChallenge: handler,
     resetUserPassword: handler,
     userForgotPassword: handler,
     userRegistration: handler,

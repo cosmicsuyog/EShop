@@ -1,8 +1,32 @@
 import Link from 'next/link';
+import type { Metadata } from 'next';
 import { StoreHeader } from '../../components/StoreHeader';
 import { notFound } from 'next/navigation';
 import ProductImages from '../../components/ProductImages';
-import { ProductPurchaseActions } from '../../components/ProductPurchaseActions';
+import { ProductBuyControls as ProductPurchaseActions } from '../../components/ProductBuyControls';
+import { ProductChatButton } from '../../components/ProductChatButton';
+import { ProductViewTracker } from '../../components/ProductViewTracker';
+import { SafeDescription } from '../../lib/safeDescription';
+import { formatPrice, getDiscountPercent } from '../../lib/productFormatting';
+
+import { StarRating } from '../../components/ProductRatingBreakdown';
+import { ProductReviews } from '../../components/ProductReviews';
+import { findCategory } from '@packages/types/categories';
+import { ArrowUpRight, Check, Store, ShieldCheck } from 'lucide-react';
+
+type ProductReview = {
+  id: string;
+  displayName?: string;
+  authorName: string;
+  rating: number;
+  title: string | null;
+  body: string;
+  createdAt: string;
+  verifiedPurchase: boolean;
+  helpfulCount?: number;
+  viewerHasVoted?: boolean;
+  userId?: string;
+};
 
 type Product = {
   id: string;
@@ -22,7 +46,26 @@ type Product = {
   sale_price: number;
   regular_price: number;
   rattings: number;
+  reviewCount?: number;
+  ratingBreakdown?: { rating: number; count: number; percentage: number }[];
+  reviews?: ProductReview[];
+  highlights?: string[];
+  attributes?: { key: string; value: string }[];
   warranty: string | null;
+  shops?: {
+    id?: string;
+    name: string;
+    bio: string | null;
+    category: string;
+    website: string | null;
+    address: string | null;
+    opening_hours: string | null;
+    sellers: {
+      id: string;
+      name: string;
+      createdAt: string;
+    } | null;
+  } | null;
 };
 
 type ProductImage = {
@@ -34,7 +77,21 @@ type ProductResponse = {
   product: Product;
 };
 
+type CatalogProductsResponse = {
+  success: true;
+  products: Product[];
+};
+
+type ReviewSummaryResponse = { items: ProductReview[]; summary: { average: number; count: number; distribution: number[] }; myReview?: ProductReview | null; viewerUserId?: string | null };
+
 export const dynamic = 'force-dynamic';
+
+const formatOpeningHours = (value: string | null) => {
+  if (!value?.trim()) return 'Not specified';
+  const normalized = value.trim().replace(/\s+/g, ' ');
+  if (/^mon\s*-?\s*fri$/i.test(normalized)) return 'Mon - Fri (times not specified)';
+  return normalized;
+};
 
 const isStringArray = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string');
@@ -58,6 +115,23 @@ const isProductImage = (value: unknown): value is ProductImage => {
   } catch {
     return false;
   }
+};
+
+const isShop = (value: unknown): value is NonNullable<Product['shops']> => {
+  if (!value || typeof value !== 'object') return false;
+  const shop = value as Record<string, unknown>;
+  const seller = shop.sellers;
+  const validSeller = seller === null || (typeof seller === 'object' && seller !== null &&
+    typeof (seller as Record<string, unknown>).id === 'string' &&
+    typeof (seller as Record<string, unknown>).name === 'string' &&
+    (typeof (seller as Record<string, unknown>).createdAt === 'string' ||
+      (seller as Record<string, unknown>).createdAt instanceof Date));
+  return typeof shop.name === 'string' && typeof shop.category === 'string' &&
+    (typeof shop.bio === 'string' || shop.bio === null) &&
+    (typeof shop.website === 'string' || shop.website === null) &&
+    (typeof shop.address === 'string' || shop.address === null) &&
+    (typeof shop.opening_hours === 'string' || shop.opening_hours === null) &&
+    validSeller;
 };
 
 const isProduct = (value: unknown): value is Product => {
@@ -86,7 +160,8 @@ const isProduct = (value: unknown): value is Product => {
     typeof product.sale_price === 'number' &&
     typeof product.regular_price === 'number' &&
     typeof product.rattings === 'number' &&
-    (typeof product.warranty === 'string' || product.warranty === null)
+    (typeof product.warranty === 'string' || product.warranty === null) &&
+    (product.shops === undefined || product.shops === null || isShop(product.shops))
   );
 };
 
@@ -100,16 +175,20 @@ const isProductResponse = (value: unknown): value is ProductResponse =>
       isProduct(value.product)
   );
 
-const formatPrice = (price: number) =>
-  new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(price);
+const isCatalogProductsResponse = (value: unknown): value is CatalogProductsResponse =>
+  Boolean(
+    value &&
+      typeof value === 'object' &&
+      'success' in value &&
+      value.success === true &&
+      Array.isArray((value as { products?: unknown }).products) &&
+      (value as unknown as { products: unknown[] }).products.every(isProduct)
+  );
 
 async function loadProduct(slug: string): Promise<Product | null> {
   const gatewayUrl = process.env.API_GATEWAY_URL ?? 'http://localhost:8000';
   const endpoint = new URL(
-    `/product/api/products/${encodeURIComponent(slug)}`,
+    `/product/api/get-product/${encodeURIComponent(slug)}`,
     gatewayUrl
   );
 
@@ -128,6 +207,69 @@ async function loadProduct(slug: string): Promise<Product | null> {
   }
 
   return payload.product;
+}
+
+async function loadRelatedProducts(product: Product): Promise<Product[]> {
+  const gatewayUrl = process.env.API_GATEWAY_URL ?? 'http://localhost:8000';
+  const endpoint = new URL('/product/api/get-filtered-products', gatewayUrl);
+  endpoint.searchParams.set('categories', product.category);
+  endpoint.searchParams.set('page', '1');
+  endpoint.searchParams.set('limit', '8');
+
+  try {
+    const response = await fetch(endpoint, { cache: 'no-store' });
+    if (!response.ok) return [];
+    const payload: unknown = await response.json();
+    if (!isCatalogProductsResponse(payload)) return [];
+    return payload.products.filter((item) => item.id !== product.id).slice(0, 4);
+  } catch {
+    return [];
+  }
+}
+
+async function loadInitialReviews(productId: string): Promise<ReviewSummaryResponse> {
+  const gatewayUrl = process.env.API_GATEWAY_URL ?? 'http://localhost:8000';
+  try {
+    const response = await fetch(new URL(`/product/api/products/${productId}/reviews?sort=recent&page=1&limit=10`, gatewayUrl), { cache: 'no-store' });
+    if (!response.ok) throw new Error('Unable to load reviews');
+    return await response.json() as ReviewSummaryResponse;
+  } catch {
+    return { items: [], summary: { average: 0, count: 0, distribution: [0, 0, 0, 0, 0] }, myReview: null };
+  }
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+
+  try {
+    const product = await loadProduct(slug);
+    if (!product) {
+      return { title: 'Product not found | EShop' };
+    }
+
+    const image = product.images[0]?.url;
+    return {
+      title: `${product.title} | EShop`,
+      description: product.short_description,
+      openGraph: {
+        title: `${product.title} | EShop`,
+        description: product.short_description,
+        ...(image ? { images: [{ url: image, alt: product.title }] } : {}),
+      },
+      twitter: {
+        card: 'summary_large_image',
+        title: `${product.title} | EShop`,
+        description: product.short_description,
+        ...(image ? { images: [image] } : {}),
+      },
+    };
+  } catch {
+    return { title: 'EShop product' };
+  }
 }
 
 export default async function ProductPage({
@@ -149,112 +291,101 @@ export default async function ProductPage({
     notFound();
   }
 
+  const relatedProducts = await loadRelatedProducts(product);
+  const reviewData = await loadInitialReviews(product.id);
+  const categoryDefinition = findCategory(product.category);
+  const categoryName = categoryDefinition?.name ?? product.category;
+  const subcategoryName = categoryDefinition?.subcategories.includes(product.subcategory)
+    ? product.subcategory
+    : product.subcategory;
+
   return (
-    <main className="store-shell">
+    <main className="store-shell eshop-product-page">
       <StoreHeader />
+      <ProductViewTracker productId={product.id} />
 
+      <div className="product-page-container mx-auto max-w-6xl px-4 sm:px-6">
       <nav className="detail-breadcrumb" aria-label="Breadcrumb">
-        <Link href="/">All products</Link>
-        <span aria-hidden="true">/</span>
-        <Link href={`/?${new URLSearchParams({ category: product.category })}`}>
-          {product.category}
-        </Link>
-        <span aria-hidden="true">/</span>
-        <span aria-current="page">{product.title}</span>
+        <Link href="/products">All products</Link><span aria-hidden="true">/</span>
+        <Link href={`/products?categories=${encodeURIComponent(categoryName)}`}>{categoryName}</Link>
+        {subcategoryName && <><span aria-hidden="true">/</span><span>{subcategoryName}</span></>}
+        <span aria-hidden="true">/</span><span aria-current="page">{product.title}</span>
       </nav>
-
-      <article className="product-detail">
-        <div className="product-detail-art">
-          <ProductImages
-            fallbackLabel={product.category.slice(0, 1).toUpperCase()}
-            images={product.images}
-            title={product.title}
-            variant="detail"
-          />
-          {product.stock > 0 ? (
-            <span className="product-stock">In stock</span>
-          ) : (
-            <span className="product-stock product-stock-empty">Sold out</span>
-          )}
+      <article className="pdp-grid">
+        <div className="pdp-gallery">
+          <ProductImages fallbackLabel={product.category.slice(0, 1).toUpperCase()} images={product.images} title={product.title} variant="detail" />
         </div>
-
-        <div className="product-detail-content">
-          <p className="catalog-eyebrow">
-            {product.category} / {product.subcategory}
-          </p>
-          <h1>{product.title}</h1>
-          {product.brand && <p className="detail-brand">by {product.brand}</p>}
-
-          <div className="detail-price-row">
-            <strong>{formatPrice(product.sale_price)}</strong>
-            {product.regular_price > product.sale_price && (
-              <del>{formatPrice(product.regular_price)}</del>
-            )}
-            <span
-              className="product-rating"
-              aria-label={`${product.rattings} out of 5 stars`}
-            >
-              ★ {product.rattings.toFixed(1)}
-            </span>
-          </div>
-
-          <p className="detail-short-description">
-            {product.short_description}
-          </p>
-
-          <div className="detail-stock-note">
-            {product.stock > 0
-              ? `${product.stock} available`
-              : 'Currently out of stock'}
-          </div>
-          <ProductPurchaseActions
-            productId={product.id}
-            productSlug={product.slug}
-            stock={product.stock}
-          />
-
-          <section className="detail-section" aria-labelledby="description">
-            <h2 id="description">Description</h2>
-            <p>{product.detailed_description}</p>
-          </section>
-
-          {(product.colors.length > 0 || product.sizes.length > 0) && (
-            <section className="detail-section" aria-labelledby="options">
-              <h2 id="options">Product details</h2>
-              {product.colors.length > 0 && (
-                <p>
-                  <strong>Colors:</strong> {product.colors.join(', ')}
-                </p>
-              )}
-              {product.sizes.length > 0 && (
-                <p>
-                  <strong>Sizes:</strong> {product.sizes.join(', ')}
-                </p>
-              )}
-            </section>
-          )}
-
-          {product.warranty && (
-            <section className="detail-section" aria-labelledby="warranty">
-              <h2 id="warranty">Warranty</h2>
-              <p>{product.warranty}</p>
-            </section>
-          )}
-
-          {product.tags.length > 0 && (
-            <div className="detail-tags" aria-label="Product tags">
-              {product.tags.map((tag) => (
-                <span key={tag}>{tag}</span>
-              ))}
+        <aside className="pdp-buy-column">
+          <div className="pdp-details-card">
+            <div className="pdp-info">
+              <p className="pdp-category-label">{[categoryName, subcategoryName].filter(Boolean).join(' · ')}</p>
+              <h1>{product.title}</h1>
+              {product.shops && <p className="pdp-sold-by">Sold by {product.shops.id ? <Link href={`/shop/${product.shops.id}`}>{product.shops.name}</Link> : product.shops.name}</p>}
+              {product.brand && <Link className="pdp-brand" href={`/products?brand=${encodeURIComponent(product.brand)}`}>Brand: {product.brand}</Link>}
+              {reviewData.summary.count > 0 && <Link className="product-top-rating" href="#reviews"><StarRating value={reviewData.summary.average} count={reviewData.summary.count} size="md" /><span>({reviewData.summary.count})</span></Link>}
+              <hr />
+              <div className="pdp-price"><strong>{formatPrice(product.sale_price)}</strong>
+                {product.regular_price > product.sale_price && <><del>M.R.P.: {formatPrice(product.regular_price)}</del><span className="product-discount-badge">-{getDiscountPercent(product.sale_price, product.regular_price)}%</span></>}
+              </div>
+              <p className="pdp-tax">Inclusive of all taxes</p>
             </div>
-          )}
-        </div>
+            <div className="pdp-buy-box">
+            <ProductPurchaseActions productId={product.id} productSlug={product.slug} stock={product.stock} />
+            <p className="pdp-trust"><ShieldCheck className="h-4 w-4" aria-hidden="true" />Secure transaction</p>
+            {product.shops && <p className="pdp-trust"><Store className="h-4 w-4" aria-hidden="true" />Sold by {product.shops.id ? <Link href={`/shop/${product.shops.id}`}>{product.shops.name}</Link> : product.shops.name}</p>}
+          </div>
+          </div>
+          {product.shops && <section className="pdp-seller pdp-seller-card" aria-labelledby="seller-profile-title">
+              <div className="pdp-seller-heading"><span className="seller-profile-avatar" aria-hidden="true">{product.shops.name.slice(0, 1)}</span><div><h2 id="seller-profile-title">{product.shops.name}</h2>{product.shops.sellers && <p>Sold by {product.shops.sellers.name}</p>}</div></div>
+              <dl>{product.shops.address && <div><dt>Location</dt><dd>{product.shops.address}</dd></div>}<div><dt>Hours</dt><dd>{formatOpeningHours(product.shops.opening_hours)}</dd></div>{product.shops.sellers?.createdAt && <div><dt>Member since</dt><dd>{new Date(product.shops.sellers.createdAt).toLocaleDateString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' })}</dd></div>}</dl>
+              {product.shops.website && /^https?:\/\//i.test(product.shops.website) && <a href={product.shops.website} target="_blank" rel="noopener noreferrer">Visit seller website <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></a>}
+              <ProductChatButton sellerId={product.shops.sellers?.id} productSlug={product.slug} />
+          </section>}
+        </aside>
       </article>
+      <section className="product-long-details" aria-labelledby="product-details-title">
+        <div className="product-long-details-copy"><p className="pdp-section-eyebrow">Overview</p><h2 id="product-details-title">About this item</h2>
+          {product.short_description.trim().length >= 10 && <p className="pdp-short-description">{product.short_description}</p>}
+          <SafeDescription html={product.detailed_description} />
+          {!!product.highlights?.length && <section className="product-highlights"><ul>{product.highlights.map(highlight => <li key={highlight}><Check className="h-4 w-4" aria-hidden="true" /><span>{highlight}</span></li>)}</ul></section>}
+        </div>
+        <aside className="product-specifications" aria-label="Product specifications"><h3>Specifications</h3>
+          {product.brand && <p><span>Brand</span><strong>{product.brand}</strong></p>}
+          {product.attributes?.filter(attribute => attribute.value?.trim()).map(attribute => <p key={attribute.key}><span>{attribute.key}</span><strong>{attribute.value}</strong></p>)}
+        </aside>
+      </section>
+
+      <ProductReviews productId={product.id} slug={product.slug} initialItems={reviewData.items} initialSummary={reviewData.summary} initialMyReview={reviewData.myReview} />
+
+      {relatedProducts.length >= 2 && <section className="product-related-section" aria-labelledby="product-related-title">
+          <div className="product-related-heading">
+            <div><p className="pdp-section-eyebrow">More from the catalog</p><h2 id="product-related-title">You may also like</h2></div>
+            <Link href="/products">Browse all products</Link>
+          </div>
+          {relatedProducts.length >= 2 ? <div className="product-related-grid">
+            {relatedProducts.map((related) => (
+              <Link className="product-related-card" href={`/product/${encodeURIComponent(related.slug)}`} key={related.id}>
+                <div className="product-related-image">
+                  <ProductImages
+                    fallbackLabel={related.category.slice(0, 1).toUpperCase()}
+                    images={related.images}
+                    title={related.title}
+                    variant="card"
+                  />
+                </div>
+                <p>{related.category}</p>
+                <h3>{related.title}</h3>
+                <strong>{formatPrice(related.sale_price)}</strong>
+              </Link>
+            ))}
+          </div> : null}
+      </section>}
 
       <footer className="store-footer">
         <span>EShop</span>
         <Link href="/">Continue shopping</Link>
       </footer>
+      </div>
     </main>
   );
 }

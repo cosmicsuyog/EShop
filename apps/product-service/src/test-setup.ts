@@ -2,6 +2,8 @@ jest.mock('@packages/libs/prisma/index.js', () => ({
   __esModule: true,
   default: {
     products: {
+      findRaw: jest.fn().mockResolvedValue([]),
+      groupBy: jest.fn().mockResolvedValue([]),
       create: jest.fn(),
       findFirst: jest.fn(),
       findMany: jest.fn(),
@@ -22,6 +24,11 @@ jest.mock('@packages/libs/prisma/index.js', () => ({
     },
     shops: {
       findUnique: jest.fn(),
+      findMany: jest.fn(),
+      count: jest.fn(),
+    },
+    orderItems: {
+      groupBy: jest.fn(),
     },
     discount_codes: {
       create: jest.fn(),

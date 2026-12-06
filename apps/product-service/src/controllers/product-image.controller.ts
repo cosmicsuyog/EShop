@@ -36,7 +36,15 @@ export const deleteSellerProductImage = async (
   next: NextFunction
 ) => {
   try {
-    const result = await deleteProductImage(getSellerId(req), req.body?.fileId);
+    // DELETE request bodies can be dropped by some reverse proxies. Accept the
+    // query form as a compatibility fallback while keeping seller ownership
+    // verification inside the service.
+    const bodyFileId = req.body?.fileId;
+    const fileId =
+      typeof bodyFileId === 'string' && bodyFileId.trim().length > 0
+        ? bodyFileId
+        : req.query?.fileId;
+    const result = await deleteProductImage(getSellerId(req), fileId);
     return res.status(200).json(result);
   } catch (error) {
     return next(error);

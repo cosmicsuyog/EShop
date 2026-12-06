@@ -3,13 +3,13 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState } from 'react';
-import { SellerHeader } from '../../../components/SellerHeader';
 import {
   createStripeConnectLink,
   createStripeDashboardLink,
   getCurrentSeller,
   getSellerApiErrorMessage,
   getStripeAccountStatus,
+  sellerApi,
   SafeSeller,
   StripeAccountStatus,
 } from '../../../lib/sellerApi';
@@ -20,6 +20,15 @@ type PageState =
   | 'shop-required'
   | 'ready'
   | 'error';
+
+type SellerPaymentOrder = {
+  id: string;
+  status: string;
+  createdAt: string;
+  subtotalCents: number;
+  platformFeeCents: number;
+  items: Array<{ subtotalCents: number; discountCents: number }>;
+};
 
 const isUnauthorized = (error: unknown) =>
   Boolean(
@@ -42,6 +51,7 @@ function SellerPaymentsContent() {
   const [error, setError] = useState('');
   const [isConnecting, setIsConnecting] = useState(false);
   const [isOpeningDashboard, setIsOpeningDashboard] = useState(false);
+  const [orders, setOrders] = useState<SellerPaymentOrder[]>([]);
 
   const loadData = useCallback(async () => {
     setState('checking');
@@ -56,6 +66,8 @@ function SellerPaymentsContent() {
 
       const stripeStatus = await getStripeAccountStatus();
       setStatus(stripeStatus);
+      const { data } = await sellerApi.get<{ orders?: SellerPaymentOrder[] }>('/order/api/get-seller-orders');
+      setOrders(Array.isArray(data.orders) ? data.orders : []);
       setState('ready');
     } catch (requestError) {
       if (isUnauthorized(requestError)) {
@@ -76,7 +88,7 @@ function SellerPaymentsContent() {
     setError('');
     try {
       const { url } = await createStripeConnectLink();
-      window.location.href = url;
+      window.location.assign(url);
     } catch (requestError) {
       setError(getSellerApiErrorMessage(requestError));
       setIsConnecting(false);
@@ -98,7 +110,6 @@ function SellerPaymentsContent() {
 
   return (
     <main className="store-shell">
-      <SellerHeader />
       <section className="seller-products-page">
         <div className="seller-products-heading">
           <div>
@@ -164,6 +175,7 @@ function SellerPaymentsContent() {
         )}
 
         {state === 'ready' && seller && (
+          <>
           <div className="seller-payment-panel">
             {!status?.connected ? (
               <div className="seller-payment-card">
@@ -206,7 +218,7 @@ function SellerPaymentsContent() {
                     onClick={handleConnectStripe}
                     type="button"
                   >
-                    {isConnecting ? 'Resuming…' : 'Complete onboarding'}
+                    {isConnecting ? 'Opening…' : 'Complete onboarding'}
                   </button>
                 </div>
               </div>
@@ -238,6 +250,15 @@ function SellerPaymentsContent() {
               </div>
             )}
           </div>
+          <section className="seller-order-panel" aria-labelledby="seller-earnings-title">
+            <h2 id="seller-earnings-title">Recent order earnings</h2>
+            {orders.length === 0 ? <p>No order earnings yet.</p> : <div className="seller-order-table-scroll"><table className="seller-order-table"><thead><tr><th scope="col">Order ID</th><th scope="col">Seller earning</th><th scope="col">Platform fee</th><th scope="col">Status</th><th scope="col">Date</th><th scope="col">Action</th></tr></thead><tbody>{orders.map((order) => {
+              const grossCents = order.items.reduce((sum, item) => sum + item.subtotalCents - item.discountCents, 0);
+              const feeCents = order.subtotalCents > 0 ? Math.round(order.platformFeeCents * grossCents / order.subtotalCents) : 0;
+              return <tr key={order.id}><td>{order.id.slice(-8)}</td><td>${((grossCents - feeCents) / 100).toFixed(2)}</td><td>${(feeCents / 100).toFixed(2)}</td><td>{order.status}</td><td>{new Date(order.createdAt).toLocaleDateString()}</td><td><Link href={`/dashboard/orders/${order.id}`}>View</Link></td></tr>;
+            })}</tbody></table></div>}
+          </section>
+          </>
         )}
       </section>
     </main>
@@ -249,7 +270,6 @@ export default function SellerPaymentsPage() {
     <Suspense
       fallback={
         <main className="store-shell">
-          <SellerHeader />
           <p className="auth-notice" role="status">
             Loading payments…
           </p>

@@ -10,6 +10,24 @@
     "projectType":"application",
     "sourceRoot":"auth-service/src",
     "targets":{
+      "build":{
+        "executor":"@nx/webpack:webpack",
+        "outputs":["{options.outputPath}"],
+        "defaultConfiguration":"production",
+        "options":{
+          "target":"node",
+          "compiler":"tsc",
+          "outputPath":"apps/auth-service/dist",
+          "main":"apps/auth-service/src/main.ts",
+          "tsConfig":"apps/auth-service/tsconfig.app.json",
+          "webpackConfig":"apps/auth-service/webpack.config.cjs",
+          "isolatedConfig":true
+        },
+        "configurations":{
+          "development":{},
+          "production":{}
+        }
+      },
       "serve":{
         "executor":"@nx/js:node",
         "defaultConfiguration":"development",

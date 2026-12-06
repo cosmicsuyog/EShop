@@ -1,4 +1,4 @@
-import { ValidationError } from '@packages/error-handler/index';
+import { AppError, ValidationError } from '@packages/error-handler/index';
 import crypto from 'crypto';
 import redis from 'Packages/libs/redis';
 import { sendEmail } from './sendMail';
@@ -86,6 +86,9 @@ export const validationRegistrationData = (
 };
 
 export const checkOtpRestrictions = async (email: string): Promise<void> => {
+  if (redis.status !== 'ready') {
+    throw new AppError('Email verification is temporarily unavailable. Please try again shortly.', 503);
+  }
   if (await redis.get(`otp_lock:${email}`)) {
     throw new ValidationError(
       'Account locked due to multiple failed attempts! Try again after 30 minutes'
@@ -141,12 +144,12 @@ export const sendOtp = async (
   email: string,
   template: string
 ): Promise<void | Response> => {
+  if (redis.status !== 'ready') {
+    throw new AppError('Email verification is temporarily unavailable. Please try again shortly.', 503);
+  }
   const otp = crypto.randomInt(100000, 1000000).toString();
-
-  const sent = await sendEmail(email, 'Verify your email', template, {
-    name,
-    otp,
-  });
+  const subject = 'Verify your email';
+  const sent = await sendEmail(email, subject, template, { name, otp });
   if (!sent) {
     throw new Error('Verification email could not be sent.');
   }
@@ -215,7 +218,9 @@ export const handleForgotPassword = async (
   userType: 'user' | 'seller'
 ) => {
   try {
-    const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+    const email = typeof req.body?.email === 'string'
+      ? req.body.email.trim().toLowerCase()
+      : '';
     if (!email) throw new ValidationError('Email is required!');
     if (!emailRegex.test(email)) {
       throw new ValidationError('Invalid email format');
@@ -223,7 +228,9 @@ export const handleForgotPassword = async (
 
     const user =
       userType === 'user'
-        ? await prisma.users.findUnique({ where: { email } })
+        ? await prisma.users.findFirst({
+            where: { email: { equals: email, mode: 'insensitive' } },
+          })
         : null;
 
     if (user) {
@@ -252,7 +259,9 @@ export const verifyForgotPasswordOtp = async (
   next: NextFunction
 ) => {
   try {
-    const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+    const email = typeof req.body?.email === 'string'
+      ? req.body.email.trim().toLowerCase()
+      : '';
     const otp = typeof req.body?.otp === 'string' ? req.body.otp.trim() : '';
     if (!email || !otp) {
       throw new ValidationError('Email and otp is required!');
@@ -263,7 +272,9 @@ export const verifyForgotPasswordOtp = async (
 
     await verifyOtp(email, otp);
 
-    const user = await prisma.users.findUnique({ where: { email } });
+    const user = await prisma.users.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' } },
+    });
     if (!user) {
       throw new ValidationError('Invalid or expired OTP!');
     }

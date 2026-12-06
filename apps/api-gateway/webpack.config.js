@@ -1,15 +1,21 @@
 const {NxAppWebpackPlugin} = require('@nx/webpack/app-plugin')
-const {join} = require('path');
+const {join, resolve} = require('path');
 
 module.exports = {
     output: {
         path:join(__dirname,'dist')
     },
+    resolve: {
+        alias: {
+            '@packages': resolve(__dirname, '../../Packages'),
+            Packages: resolve(__dirname, '../../Packages'),
+        },
+        extensions: ['.ts', '.js'],
+    },
     plugins:[new NxAppWebpackPlugin({
         target:"node",
         main:"./src/main.ts",
         tsConfig:"./tsconfig.json",
-        assets:['src/assets'],
         compiler:"tsc",
         optimization:false,
         outputHashing:'none',

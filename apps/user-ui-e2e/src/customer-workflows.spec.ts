@@ -1,3 +1,4 @@
+import { storefront } from './helpers/environment';
 import { expect, test } from '@playwright/test';
 
 const cartForQuantity = (quantity: number) => ({
@@ -26,7 +27,7 @@ const cartForQuantity = (quantity: number) => ({
 });
 
 const cors = {
-  'access-control-allow-origin': 'http://127.0.0.1:3000',
+  'access-control-allow-origin': storefront,
   'access-control-allow-credentials': 'true',
   'access-control-allow-methods': 'GET,POST,PATCH,DELETE,OPTIONS',
   'access-control-allow-headers': 'Content-Type,Authorization',

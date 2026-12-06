@@ -21,6 +21,7 @@ jest.mock('@packages/libs/prisma/index.js', () => ({
 jest.mock('Packages/libs/redis', () => ({
   __esModule: true,
   default: {
+    status: 'ready',
     eval: jest.fn().mockResolvedValue(1),
     get: jest.fn().mockResolvedValue('507f1f77bcf86cd799439011'),
     set: jest.fn().mockResolvedValue('OK'),
@@ -40,6 +41,13 @@ jest.mock('../utils/auth.helper', () => ({
 jest.mock('bcryptjs', () => ({
   compare: jest.fn().mockResolvedValue(true),
   hash: jest.fn(),
+}));
+
+jest.mock('../utils/googleIdentity', () => ({
+  googleSignInNonceKey: (nonce: string) => `test_google_nonce:${nonce}`,
+  verifyGoogleIdentityToken: jest.fn().mockResolvedValue({
+    googleId: 'test-google-id', email: 'customer@example.com', name: 'Customer',
+  }),
 }));
 
 const ACCESS_SECRET = 'test-access-token-secret';
@@ -196,6 +204,47 @@ describe('customer session endpoints', () => {
       origin,
       cookie: `refreshToken=${signToken('refresh', REFRESH_SECRET)}`,
     });
+
+  it.each([
+    ['/api/login-user', false], ['/api/login-user', true],
+    ['/api/login-google', false], ['/api/login-google', true],
+  ])('preserves remember-me=%s %s through login and refresh', async (path, rememberMe) => {
+    findUnique.mockResolvedValue(user as never);
+    const response = await send('POST', path as string, { origin: 'http://localhost:3000' }, {
+      email: user.email, password: 'valid-password', credential: 'test-google-token',
+      nonce: 'test-nonce', rememberMe,
+    });
+    expect(response.statusCode).toBe(200);
+    const cookies = response.headers['set-cookie'] as string[];
+    expect(cookies).toHaveLength(2);
+    const cookie = cookies.find((value) => value.startsWith('refreshToken='))!;
+    const token = cookie.match(/refreshToken=([^;]+)/)![1];
+    expect((jwt.verify(token, REFRESH_SECRET) as jwt.JwtPayload).rememberMe).toBe(rememberMe);
+    const refreshed = await refresh(`refreshToken=${token}`);
+    expect(refreshed.statusCode).toBe(200);
+    for (const headers of [cookies, refreshed.headers['set-cookie'] as string[]]) {
+      for (const header of headers) {
+        expect(header).toContain('HttpOnly');
+        expect(header.includes('Max-Age=')).toBe(rememberMe);
+        expect(header.includes('Expires=')).toBe(rememberMe);
+      }
+      if (rememberMe) {
+        expect(headers.find((value) => value.startsWith('refreshToken='))).toContain('Max-Age=604800');
+        expect(headers.find((value) => value.startsWith('accessToken='))).toContain('Max-Age=900');
+      }
+    }
+    const rotatedCookie = (refreshed.headers['set-cookie'] as string[]).find((value) => value.startsWith('refreshToken='))!;
+    const rotatedToken = rotatedCookie.match(/refreshToken=([^;]+)/)![1];
+    expect((jwt.verify(rotatedToken, REFRESH_SECRET) as jwt.JwtPayload).rememberMe).toBe(rememberMe);
+  });
+
+  it.each(['/api/login-user', '/api/login-google'])('rejects a non-boolean remember-me value at %s', async (path) => {
+    const response = await send('POST', path, { origin: 'http://localhost:3000' }, {
+      email: user.email, password: 'valid-password', rememberMe: 'false',
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.headers['set-cookie']).toBeUndefined();
+  });
 
   it('issues distinct typed access and refresh tokens during login', async () => {
     findUnique.mockResolvedValue(user as never);

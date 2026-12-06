@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { authApi } from '../lib/authApi';
 import { useAuth } from './AuthProvider';
@@ -13,6 +13,22 @@ const EMPTY_CATEGORIES: string[] = [];
 const isStringArray = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string');
 
+type SearchSuggestion = {
+  id: string;
+  title: string;
+  slug: string;
+  price: number;
+  image: string | null;
+};
+
+const isSearchSuggestion = (value: unknown): value is SearchSuggestion => {
+  if (!value || typeof value !== 'object') return false;
+  const item = value as Record<string, unknown>;
+  return typeof item.id === 'string' && typeof item.title === 'string' &&
+    typeof item.slug === 'string' && typeof item.price === 'number' &&
+    (typeof item.image === 'string' || item.image === null);
+};
+
 export function StoreHeader({
   searchTerm = '',
   initialCategories = EMPTY_CATEGORIES,
@@ -21,6 +37,7 @@ export function StoreHeader({
   initialCategories?: string[];
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { user, status, cart, clearSession } = useAuth();
   const { data: layout } = useLayout();
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -35,11 +52,53 @@ export function StoreHeader({
   >({});
   const [loadingSubcategories, setLoadingSubcategories] = useState<string | null>(null);
   const [subcategoryError, setSubcategoryError] = useState<string | null>(null);
+  const [searchValue, setSearchValue] = useState(searchTerm);
+  const [suggestions, setSuggestions] = useState<SearchSuggestion[]>([]);
+  const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
+  const [isSuggestionsLoading, setIsSuggestionsLoading] = useState(false);
   const departmentsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setCategories(initialCategories);
   }, [initialCategories]);
+
+  useEffect(() => {
+    setSearchValue(searchTerm);
+  }, [searchTerm]);
+
+  useEffect(() => {
+    const query = searchValue.trim();
+    if (query.length < 2) {
+      setSuggestions([]);
+      setIsSuggestionsLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setIsSuggestionsLoading(true);
+      try {
+        const gatewayUrl = process.env.NEXT_PUBLIC_API_GATEWAY_URL ?? 'http://localhost:8000';
+        const endpoint = new URL('/product/api/search-products', gatewayUrl);
+        endpoint.searchParams.set('q', query);
+        const response = await fetch(endpoint, { signal: controller.signal });
+        const payload: unknown = await response.json();
+        if (!response.ok || !payload || typeof payload !== 'object' || !('products' in payload) || !Array.isArray(payload.products)) {
+          throw new Error('Invalid search suggestions response');
+        }
+        setSuggestions(payload.products.filter(isSearchSuggestion));
+      } catch (error) {
+        if ((error as { name?: string }).name !== 'AbortError') setSuggestions([]);
+      } finally {
+        if (!controller.signal.aborted) setIsSuggestionsLoading(false);
+      }
+    }, 220);
+
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [searchValue]);
 
   useEffect(() => {
     if (layout?.categories?.length) setCategories(layout.categories);
@@ -156,10 +215,11 @@ export function StoreHeader({
   };
 
   const categoryHref = (category: string, subcategory?: string) => {
-    const query = new URLSearchParams({ category });
+    // Keep this in the same URL format consumed by CatalogProductListing.
+    const query = new URLSearchParams({ categories: category });
     if (subcategory) query.set('subcategory', subcategory);
     if (searchTerm) query.set('q', searchTerm);
-    return `/?${query.toString()}`;
+    return `/products?${query.toString()}`;
   };
 
   const signOut = async () => {
@@ -186,18 +246,21 @@ export function StoreHeader({
           <span className="store-header-note">Thoughtful finds, everyday.</span>
         </div>
 
-        <form action="/" className="market-search" method="get" role="search">
+        <div className="market-search-wrap">
+        <form action="/products" className="market-search" method="get" onSubmit={() => setIsSuggestionsOpen(false)} role="search">
           <label className="visually-hidden" htmlFor="market-search">
             Search products
           </label>
           <input
             autoComplete="off"
-            defaultValue={searchTerm}
+            value={searchValue}
             id="market-search"
             maxLength={100}
             name="q"
             placeholder="Search the collection…"
             type="search"
+            onChange={(event) => { setSearchValue(event.target.value); setIsSuggestionsOpen(true); }}
+            onFocus={() => setIsSuggestionsOpen(true)}
           />
           <button aria-label="Search" type="submit">
             <svg aria-hidden="true" viewBox="0 0 24 24">
@@ -206,6 +269,27 @@ export function StoreHeader({
             </svg>
           </button>
         </form>
+        {isSuggestionsOpen && searchValue.trim().length >= 2 && (
+          <div className="market-search-suggestions" role="listbox" aria-label="Product suggestions">
+            {isSuggestionsLoading ? <p>Searching the catalog…</p> : suggestions.length > 0 ? (
+              <>
+                {suggestions.map((suggestion) => (
+                  <Link
+                    href={`/product/${encodeURIComponent(suggestion.slug)}`}
+                    key={suggestion.id}
+                    onClick={() => setIsSuggestionsOpen(false)}
+                    role="option"
+                  >
+                    {suggestion.image ? <img src={suggestion.image} alt="" /> : <span className="market-search-suggestion-placeholder" aria-hidden="true" />}
+                    <span><b>{suggestion.title}</b><small>₹{new Intl.NumberFormat('en-IN').format(suggestion.price)}</small></span>
+                  </Link>
+                ))}
+                <Link className="market-search-all-results" href={`/products?q=${encodeURIComponent(searchValue.trim())}`} onClick={() => setIsSuggestionsOpen(false)}>View all results for “{searchValue.trim()}”</Link>
+              </>
+            ) : <p>No matching products yet.</p>}
+          </div>
+        )}
+        </div>
 
         <nav className="auth-header-actions" aria-label="Account">
           <a
@@ -385,8 +469,10 @@ export function StoreHeader({
           )}
         </div>
         <div className="store-nav-links">
-          <Link href="/">Home</Link>
-          <Link href="/#catalog">Products</Link>
+          <Link aria-current={pathname === '/' ? 'page' : undefined} className={pathname === '/' ? 'is-active' : undefined} href="/">Home</Link>
+          <Link aria-current={pathname.startsWith('/product') ? 'page' : undefined} className={pathname.startsWith('/product') ? 'is-active' : undefined} href="/products">Products</Link>
+          <Link href="/#top-shops">Top shops</Link>
+          <Link href="/#top-offers">Top offers</Link>
           <a
             href={`${
               process.env.NEXT_PUBLIC_SELLER_SERVER_URI ?? process.env.NEXT_PUBLIC_SELLER_UI_URL ?? 'http://localhost:3001'

@@ -32,6 +32,27 @@
     },
     {
       "path": "./apps/user-ui-e2e"
+    },
+    {
+      "path": "./apps/kafka-service-e2e"
+    },
+    {
+      "path": "./apps/kafka-service"
+    },
+    {
+      "path": "./apps/admin-ui"
+    },
+    {
+      "path": "./apps/recommendation-service"
+    },
+    {
+      "path": "./apps/chatting-service"
+    },
+    {
+      "path": "./apps/logger-service"
+    },
+    {
+      "path": "./apps/gateway-e2e-real"
     }
   ]
 }

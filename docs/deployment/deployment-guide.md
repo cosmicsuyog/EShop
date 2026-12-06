@@ -2,7 +2,7 @@
 
 This repository does not currently provide a complete production deployment configuration. It has a Dockerfile for Auth Service, but no root Compose stack or end-to-end deployment manifests for the gateway, product service, customer UI, seller UI, MongoDB, and Redis. Local development commands are not a production deployment recipe.
 
-Before deployment, select and document hosting for all five runtime apps, configure private service-to-service network paths, provision MongoDB and Redis, and manage SMTP, Stripe, and ImageKit credentials in a secret manager. Set browser origins and gateway upstream URLs to the final HTTPS hostnames.
+Before deployment, select and document hosting for all five runtime apps, configure private service-to-service network paths, provision MongoDB and Redis, and manage SMTP, Stripe, and ImageKit credentials in a secret manager. If Google sign-in is enabled, configure the Google Web client ID and authorized JavaScript origins for the customer storefront. Set browser origins and gateway upstream URLs to the final HTTPS hostnames.
 
 A deployment review should cover:
 

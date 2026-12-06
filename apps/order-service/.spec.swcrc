@@ -1,0 +1,5 @@
+{
+  "jsc": { "target": "es2017", "parser": { "syntax": "typescript" }, "keepClassNames": true, "externalHelpers": true },
+  "module": { "type": "commonjs" },
+  "sourceMaps": true
+}

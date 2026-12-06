@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { SellerHeader } from '../../../components/SellerHeader';
 import {
   getCurrentSeller,
   getSellerApiErrorMessage,
@@ -57,6 +56,7 @@ export default function SellerDiscountsPage() {
   const [formValues, setFormValues] = useState<DiscountFormValues>(initialFormValues);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [busyCodeId, setBusyCodeId] = useState<string | null>(null);
+  const [discountToDelete, setDiscountToDelete] = useState<SellerDiscountCode | null>(null);
 
   const loadData = useCallback(async () => {
     setState('checking');
@@ -140,16 +140,13 @@ export default function SellerDiscountsPage() {
   };
 
   const handleDelete = async (discount: SellerDiscountCode) => {
-    if (!confirm(`Are you sure you want to delete discount code "${discount.discountCode}"?`)) {
-      return;
-    }
-
     setBusyCodeId(discount.id);
     setError('');
     setSuccessMessage('');
     try {
       await deleteSellerDiscountCode(discount.id);
       setSuccessMessage(`Discount code ${discount.discountCode} deleted successfully.`);
+      setDiscountToDelete(null);
       await loadData();
     } catch (requestError) {
       setError(getSellerApiErrorMessage(requestError));
@@ -160,7 +157,6 @@ export default function SellerDiscountsPage() {
 
   return (
     <main className="store-shell">
-      <SellerHeader />
       <section className="seller-products-page">
         <div className="seller-products-heading">
           <div>
@@ -236,12 +232,13 @@ export default function SellerDiscountsPage() {
         )}
 
         {state === 'ready' && showCreateForm && (
-          <div className="auth-panel seller-product-form-panel mb-8">
-            <h2>Create New Discount Code</h2>
+          <div className="seller-discount-modal-backdrop">
+            <div aria-labelledby="seller-discount-modal-title" aria-modal="true" className="seller-discount-modal" role="dialog">
+            <div className="seller-discount-modal-header"><h2 id="seller-discount-modal-title">Create Discount Code</h2><button aria-label="Close create discount dialog" className="seller-discount-modal-close" onClick={() => setShowCreateForm(false)} type="button">×</button></div>
             <p className="auth-intro">
               You can create up to 8 active promotional codes for your shop ({discounts.length}/8 used).
             </p>
-            <form className="auth-form" onSubmit={handleCreate} noValidate>
+            <form className="auth-form seller-discount-form" onSubmit={handleCreate} noValidate>
               <label htmlFor="discount-public-name">Title (Public Name) *</label>
               <input
                 id="discount-public-name"
@@ -298,7 +295,7 @@ export default function SellerDiscountsPage() {
                 value={formValues.discountCode}
               />
 
-              <div className="flex gap-4 items-center mt-4">
+              <div className="seller-discount-form-actions">
                 <button
                   className="auth-submit"
                   disabled={isSubmitting}
@@ -315,67 +312,94 @@ export default function SellerDiscountsPage() {
                 </button>
               </div>
             </form>
+            </div>
           </div>
         )}
 
         {state === 'ready' && (
           <div className="seller-discounts-container">
-            {discounts.length === 0 ? (
-              <div className="seller-products-empty">
-                <p>No discount codes available yet.</p>
-                <button
-                  className="auth-secondary mt-3"
-                  onClick={() => setShowCreateForm(true)}
-                  type="button"
-                >
-                  Create your first discount code
+            <div className="seller-discounts-table-wrapper">
+              <h2 className="seller-discounts-title">Your Discount Codes</h2>
+              <table className="seller-discounts-table">
+                <thead>
+                  <tr>
+                    <th>Title</th>
+                    <th>Type</th>
+                    <th>Value</th>
+                    <th>Code</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {discounts.map((discount) => (
+                    <tr key={discount.id}>
+                      <td className="font-semibold">{discount.public_name}</td>
+                      <td className="capitalize">
+                        {discount.discountType === 'percentage'
+                          ? 'Percentage (%)'
+                          : 'Flat ($)'}
+                      </td>
+                      <td>
+                        {discount.discountType === 'percentage'
+                          ? `${discount.discountValue}%`
+                          : `$${discount.discountValue.toFixed(2)}`}
+                      </td>
+                      <td>
+                        <code className="seller-code-tag">{discount.discountCode}</code>
+                      </td>
+                      <td>
+                        <button
+                            aria-label={
+                              busyCodeId === discount.id
+                                ? `Deleting discount code ${discount.discountCode}`
+                                : `Delete discount code ${discount.discountCode}`
+                            }
+                            className="seller-product-delete seller-discount-delete"
+                            disabled={busyCodeId === discount.id}
+                            onClick={() => setDiscountToDelete(discount)}
+                            title={
+                              busyCodeId === discount.id
+                                ? 'Deleting discount code'
+                                : 'Delete discount code'
+                            }
+                            type="button"
+                        >
+                            <svg
+                              aria-hidden="true"
+                              fill="none"
+                              height="17"
+                              viewBox="0 0 24 24"
+                              width="17"
+                            >
+                              <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+                            </svg>
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {discountToDelete && (
+          <div className="seller-discount-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setDiscountToDelete(null); }}>
+            <div aria-labelledby="seller-delete-discount-title" aria-modal="true" className="seller-discount-modal seller-delete-discount-modal" role="dialog">
+              <div className="seller-discount-modal-header">
+                <h2 id="seller-delete-discount-title">Delete Discount Code</h2>
+                <button aria-label="Close delete discount dialog" className="seller-discount-modal-close" onClick={() => setDiscountToDelete(null)} type="button">×</button>
+              </div>
+              <p className="seller-delete-discount-message">
+                Are you sure you want to delete <strong>{discountToDelete.public_name}</strong>?<br />This action cannot be undone.
+              </p>
+              <div className="seller-discount-form-actions seller-delete-discount-actions">
+                <button className="auth-secondary" onClick={() => setDiscountToDelete(null)} type="button">Cancel</button>
+                <button className="seller-delete-confirm" disabled={busyCodeId === discountToDelete.id} onClick={() => void handleDelete(discountToDelete)} type="button">
+                  {busyCodeId === discountToDelete.id ? 'Deleting…' : 'Delete'}
                 </button>
               </div>
-            ) : (
-              <div className="seller-discounts-table-wrapper">
-                <table className="seller-discounts-table">
-                  <thead>
-                    <tr>
-                      <th>Title</th>
-                      <th>Type</th>
-                      <th>Value</th>
-                      <th>Code</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {discounts.map((discount) => (
-                      <tr key={discount.id}>
-                        <td className="font-semibold">{discount.public_name}</td>
-                        <td className="capitalize">
-                          {discount.discountType === 'percentage'
-                            ? 'Percentage (%)'
-                            : 'Flat ($)'}
-                        </td>
-                        <td>
-                          {discount.discountType === 'percentage'
-                            ? `${discount.discountValue}%`
-                            : `$${discount.discountValue.toFixed(2)}`}
-                        </td>
-                        <td>
-                          <code className="seller-code-tag">{discount.discountCode}</code>
-                        </td>
-                        <td>
-                          <button
-                            className="seller-product-delete"
-                            disabled={busyCodeId === discount.id}
-                            onClick={() => void handleDelete(discount)}
-                            type="button"
-                          >
-                            {busyCodeId === discount.id ? 'Deleting…' : 'Delete'}
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            </div>
           </div>
         )}
       </section>

@@ -6,40 +6,24 @@
     "name": "api-gateway",
     "targets": {
       "build": {
-        "executor": "@nx/esbuild:esbuild",
+        "executor": "@nx/webpack:webpack",
         "outputs": [
           "{options.outputPath}"
         ],
         "defaultConfiguration": "production",
         "options": {
-          "platform": "node",
+          "target": "node",
+          "compiler": "tsc",
           "outputPath": "apps/api-gateway/dist",
-          "format": [
-            "cjs"
-          ],
-          "bundle": false,
           "main": "apps/api-gateway/src/main.ts",
           "tsConfig": "apps/api-gateway/tsconfig.app.json",
-          "assets": [
-            "apps/api-gateway/src/assets"
-          ],
-          "esbuildOptions": {
-            "sourcemap": true,
-            "outExtension": {
-              ".js": ".js"
-            }
-          }
+          "webpackConfig": "apps/api-gateway/webpack.config.js",
+          "isolatedConfig": true
         },
         "configurations": {
           "development": {},
           "production": {
-            "generateLockfile": true,
-            "esbuildOptions": {
-              "sourcemap": false,
-              "outExtension": {
-                ".js": ".js"
-              }
-            }
+            "generateLockfile": true
           }
         }
       },

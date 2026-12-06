@@ -56,7 +56,11 @@ describe('seller product image service', () => {
     });
 
     expect(count).toHaveBeenCalledWith({
-      where: { sellerId: 'seller-one', productId: null, isDeleting: false },
+      where: {
+        sellerId: 'seller-one',
+        OR: [{ productId: null }, { productId: { isSet: false } }],
+        isDeleting: false,
+      },
     });
     expect(create).toHaveBeenCalledWith({
       data: {
@@ -120,7 +124,7 @@ describe('seller product image service', () => {
       where: {
         file_id: 'imagekit-file_123',
         sellerId: 'seller-two',
-        productId: null,
+        OR: [{ productId: null }, { productId: { isSet: false } }],
         isDeleting: false,
       },
       select: { id: true },
@@ -183,7 +187,7 @@ describe('seller product image service', () => {
       where: {
         file_id: { in: ['imagekit-file_123'] },
         sellerId: 'seller-one',
-        productId: null,
+        OR: [{ productId: null }, { productId: { isSet: false } }],
         isDeleting: false,
       },
       select: { id: true, file_id: true },
@@ -193,5 +197,11 @@ describe('seller product image service', () => {
     await expect(
       getSellerImageIds('seller-two', ['imagekit-file_123'])
     ).rejects.toThrow('One or more uploaded images are not available to this seller.');
+  });
+
+  it('rejects external image URLs', () => {
+    expect(() => validateProductImageIds([
+      { fileId: 'imagekit-file_123', url: 'https://images.unsplash.com/photo-1.jpg' },
+    ])).toThrow('valid ImageKit uploads');
   });
 });

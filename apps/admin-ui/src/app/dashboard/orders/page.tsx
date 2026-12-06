@@ -1,0 +1,5 @@
+'use client';
+import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
+import { adminApi, getErrorMessage } from '../../lib/api';
+export default function AdminOrdersPage() { const query = useQuery({ queryKey: ['admin-orders'], queryFn: async () => (await adminApi.get<{ orders?: any[] }>('/order/api/get-admin-orders')).data.orders ?? [] }); return <><h1>Orders</h1><section className="admin-card">{query.isLoading ? <p>Loading…</p> : query.isError ? <p className="admin-error">{getErrorMessage(query.error)}</p> : <table className="admin-table"><thead><tr><th>Order ID</th><th>Shop</th><th>Buyer</th><th>Total</th><th>Status</th><th>Created</th><th /></tr></thead><tbody>{query.data?.map((order) => <tr key={order.id}><td>#{order.id.slice(-8)}</td><td>{order.shop?.name ?? '—'}</td><td>{order.user?.name ?? '—'}</td><td>{order.currency.toUpperCase()} {(order.totalCents / 100).toFixed(2)}</td><td>{order.deliveryStatus ?? order.status}</td><td>{new Date(order.createdAt).toLocaleDateString()}</td><td><Link href={`/order/${order.id}`}>View</Link></td></tr>)}</tbody></table>}</section></>; }

@@ -7,10 +7,12 @@ import {
   getApiErrorMessage,
   getPostLoginPath,
   loginCustomer,
+  loginCustomerWithGoogle,
   requestCustomerRegistration,
   verifyCustomerRegistration,
 } from '../lib/authApi';
 import { StoreHeader } from '../components/StoreHeader';
+import { GoogleSignInButton } from '../components/GoogleSignInButton';
 
 type RegistrationValues = {
   name: string;
@@ -30,9 +32,29 @@ export default function RegisterPage() {
   const [isRegistered, setIsRegistered] = useState(false);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false);
 
   const updateValue = (field: keyof RegistrationValues, value: string) => {
     setValues((current) => ({ ...current, [field]: value }));
+  };
+
+  const continueWithGoogle = async (
+    credential: string,
+    nonce: string
+  ): Promise<boolean> => {
+    setError('');
+    setIsGoogleSubmitting(true);
+    try {
+      await loginCustomerWithGoogle(credential, nonce);
+      window.dispatchEvent(new Event('auth:session-changed'));
+      router.replace(getPostLoginPath(window.location.search));
+      return true;
+    } catch (requestError) {
+      setError(getApiErrorMessage(requestError));
+      return false;
+    } finally {
+      setIsGoogleSubmitting(false);
+    }
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -109,6 +131,18 @@ export default function RegisterPage() {
             : 'Create an EShop account to get started.'}
         </p>
 
+        {!isVerificationStep && !isRegistered && (
+          <>
+            <GoogleSignInButton
+              disabled={isSubmitting || isGoogleSubmitting}
+              onCredential={continueWithGoogle}
+            />
+            <div className="auth-divider" aria-hidden="true">
+              <span>or continue with email</span>
+            </div>
+          </>
+        )}
+
         {isRegistered ? (
           <div className="auth-success" role="status">
             <p>Your account has been created successfully.</p>
@@ -184,7 +218,7 @@ export default function RegisterPage() {
 
             <button
               className="auth-submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || isGoogleSubmitting}
               type="submit"
             >
               {isSubmitting
@@ -196,7 +230,7 @@ export default function RegisterPage() {
             {isVerificationStep && (
               <button
                 className="auth-secondary"
-                disabled={isSubmitting}
+                disabled={isSubmitting || isGoogleSubmitting}
                 onClick={() => {
                   setIsVerificationStep(false);
                   setError('');

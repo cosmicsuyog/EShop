@@ -1,10 +1,19 @@
 'use client';
 
 import Link from 'next/link';
-import { FormEvent, useEffect, useState } from 'react';
+import { PasswordInput } from '../../components/PasswordInput';
+import {
+  ClipboardEvent,
+  FormEvent,
+  KeyboardEvent,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { SellerHeader } from '../../components/SellerHeader';
 import {
   createSellerShop,
+  createStripeConnectLink,
   getCurrentSeller,
   getSellerApiErrorMessage,
   logoutSeller,
@@ -53,12 +62,61 @@ const shopCategories = [
   ['other', 'Other'],
 ] as const;
 
+const countries = [
+  ['AU', 'Australia', '+61', '🇦🇺'],
+  ['AT', 'Austria', '+43', '🇦🇹'],
+  ['BE', 'Belgium', '+32', '🇧🇪'],
+  ['BR', 'Brazil', '+55', '🇧🇷'],
+  ['BG', 'Bulgaria', '+359', '🇧🇬'],
+  ['CA', 'Canada', '+1', '🇨🇦'],
+  ['HR', 'Croatia', '+385', '🇭🇷'],
+  ['CY', 'Cyprus', '+357', '🇨🇾'],
+  ['CZ', 'Czech Republic', '+420', '🇨🇿'],
+  ['DK', 'Denmark', '+45', '🇩🇰'],
+  ['EE', 'Estonia', '+372', '🇪🇪'],
+  ['FI', 'Finland', '+358', '🇫🇮'],
+  ['FR', 'France', '+33', '🇫🇷'],
+  ['DE', 'Germany', '+49', '🇩🇪'],
+  ['GI', 'Gibraltar', '+350', '🇬🇮'],
+  ['GR', 'Greece', '+30', '🇬🇷'],
+  ['HK', 'Hong Kong', '+852', '🇭🇰'],
+  ['HU', 'Hungary', '+36', '🇭🇺'],
+  ['IN', 'India', '+91', '🇮🇳'],
+  ['ID', 'Indonesia', '+62', '🇮🇩'],
+  ['IE', 'Ireland', '+353', '🇮🇪'],
+  ['IT', 'Italy', '+39', '🇮🇹'],
+  ['JP', 'Japan', '+81', '🇯🇵'],
+  ['LV', 'Latvia', '+371', '🇱🇻'],
+  ['LI', 'Liechtenstein', '+423', '🇱🇮'],
+  ['LT', 'Lithuania', '+370', '🇱🇹'],
+  ['LU', 'Luxembourg', '+352', '🇱🇺'],
+  ['MY', 'Malaysia', '+60', '🇲🇾'],
+  ['MT', 'Malta', '+356', '🇲🇹'],
+  ['MX', 'Mexico', '+52', '🇲🇽'],
+  ['NL', 'Netherlands', '+31', '🇳🇱'],
+  ['NZ', 'New Zealand', '+64', '🇳🇿'],
+  ['NO', 'Norway', '+47', '🇳🇴'],
+  ['PL', 'Poland', '+48', '🇵🇱'],
+  ['PT', 'Portugal', '+351', '🇵🇹'],
+  ['RO', 'Romania', '+40', '🇷🇴'],
+  ['SG', 'Singapore', '+65', '🇸🇬'],
+  ['SK', 'Slovakia', '+421', '🇸🇰'],
+  ['SI', 'Slovenia', '+386', '🇸🇮'],
+  ['ES', 'Spain', '+34', '🇪🇸'],
+  ['SE', 'Sweden', '+46', '🇸🇪'],
+  ['CH', 'Switzerland', '+41', '🇨🇭'],
+  ['TH', 'Thailand', '+66', '🇹🇭'],
+  ['AE', 'United Arab Emirates', '+971', '🇦🇪'],
+  ['GB', 'United Kingdom', '+44', '🇬🇧'],
+  ['US', 'United States', '+1', '🇺🇸'],
+] as const;
+
 const emptyRegistration: SellerRegistrationValues = {
   name: '',
   email: '',
   password: '',
   phone_number: '',
-  country: '',
+  country: 'IN',
 };
 
 const emptyShop: SellerShopValues = {
@@ -70,13 +128,20 @@ const emptyShop: SellerShopValues = {
   category: '',
 };
 
-type SignupStep = 'account' | 'verification' | 'shop' | 'complete';
+type SignupStep = 'account' | 'verification' | 'shop' | 'connect';
 
 export default function SellerRegisterPage() {
   const [step, setStep] = useState<SignupStep>('account');
   const [registration, setRegistration] =
     useState<SellerRegistrationValues>(emptyRegistration);
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [phoneCountryCode, setPhoneCountryCode] = useState('IN');
+  const [isPhoneCountryOpen, setIsPhoneCountryOpen] = useState(false);
+  const [phoneCountrySearch, setPhoneCountrySearch] = useState('');
+  const [isCountryOpen, setIsCountryOpen] = useState(false);
+  const [countrySearch, setCountrySearch] = useState('');
   const [otp, setOtp] = useState('');
+  const otpInputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const [shopValues, setShopValues] = useState<SellerShopValues>(emptyShop);
   const [seller, setSeller] = useState<SafeSeller | null>(null);
   const [createdShop, setCreatedShop] = useState<SellerShop | null>(null);
@@ -94,7 +159,7 @@ export default function SellerRegisterPage() {
         setSeller(profile);
         if (profile.shop) {
           setCreatedShop(profile.shop);
-          setStep('complete');
+          setStep('connect');
         } else {
           setStep('shop');
         }
@@ -148,10 +213,32 @@ export default function SellerRegisterPage() {
     setShopValues((current) => ({ ...current, [field]: value }));
   };
 
+  const selectedPhoneCountry =
+    countries.find(([code]) => code === phoneCountryCode) ?? countries[0];
+  const selectedCountry =
+    countries.find(([code]) => code === registration.country) ??
+    countries.find(([code]) => code === 'IN') ??
+    countries[0];
+  const filteredPhoneCountries = countries.filter(([, label, dialCode]) =>
+    `${label} ${dialCode}`
+      .toLowerCase()
+      .includes(phoneCountrySearch.trim().toLowerCase())
+  );
+  const filteredCountries = countries.filter(([, label]) =>
+    label.toLowerCase().includes(countrySearch.trim().toLowerCase())
+  );
+
   const submitAccount = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError('');
-    const validationError = validateSellerRegistration(registration);
+    const phoneDialCode =
+      countries.find(([code]) => code === phoneCountryCode)?.[2] ?? '+1';
+    const normalizedPhone = `${phoneDialCode}${phoneNumber.replace(/\D/g, '')}`;
+    const registrationForValidation = {
+      ...registration,
+      phone_number: normalizedPhone,
+    };
+    const validationError = validateSellerRegistration(registrationForValidation);
     if (validationError) {
       setError(validationError);
       return;
@@ -161,7 +248,7 @@ export default function SellerRegisterPage() {
       ...registration,
       name: registration.name.trim(),
       email: registration.email.trim().toLowerCase(),
-      phone_number: registration.phone_number.trim(),
+      phone_number: normalizedPhone,
       country: registration.country.trim(),
     };
     setRegistration(normalized);
@@ -198,6 +285,42 @@ export default function SellerRegisterPage() {
     }
   };
 
+  const updateOtpDigit = (index: number, value: string) => {
+    const digit = value.replace(/\D/g, '').slice(-1);
+    setOtp((current) => {
+      const digits = current.padEnd(6, ' ').split('');
+      digits[index] = digit || ' ';
+      return digits.join('').slice(0, 6);
+    });
+    if (digit && index < 5) {
+      otpInputRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handleOtpKeyDown = (
+    index: number,
+    event: KeyboardEvent<HTMLInputElement>
+  ) => {
+    if (event.key === 'Backspace' && !otp[index]?.trim() && index > 0) {
+      otpInputRefs.current[index - 1]?.focus();
+    }
+    if (event.key === 'ArrowLeft' && index > 0) {
+      event.preventDefault();
+      otpInputRefs.current[index - 1]?.focus();
+    }
+    if (event.key === 'ArrowRight' && index < 5) {
+      event.preventDefault();
+      otpInputRefs.current[index + 1]?.focus();
+    }
+  };
+
+  const handleOtpPaste = (event: ClipboardEvent<HTMLInputElement>) => {
+    event.preventDefault();
+    const pasted = event.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+    setOtp(pasted);
+    otpInputRefs.current[Math.min(pasted.length, 5)]?.focus();
+  };
+
   const submitShop = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError('');
@@ -223,7 +346,7 @@ export default function SellerRegisterPage() {
       });
       setCreatedShop(shop);
       setSeller((current) => (current ? { ...current, shop } : current));
-      setStep('complete');
+          setStep('connect');
     } catch (requestError) {
       setError(getSellerApiErrorMessage(requestError));
     } finally {
@@ -239,6 +362,12 @@ export default function SellerRegisterPage() {
       setSeller(null);
       setCreatedShop(null);
       setRegistration(emptyRegistration);
+      setPhoneNumber('');
+      setPhoneCountryCode('IN');
+      setPhoneCountrySearch('');
+      setIsPhoneCountryOpen(false);
+      setCountrySearch('');
+      setIsCountryOpen(false);
       setShopValues(emptyShop);
       setStep('account');
     } catch (requestError) {
@@ -269,8 +398,8 @@ export default function SellerRegisterPage() {
           <span className={step === 'shop' ? 'is-active' : ''}>
             Set up shop
           </span>
-          <span className={step === 'complete' ? 'is-active' : ''}>
-            Complete
+          <span className={step === 'connect' ? 'is-active' : ''}>
+            Connect bank
           </span>
         </div>
 
@@ -316,30 +445,162 @@ export default function SellerRegisterPage() {
                   />
 
                   <label htmlFor="seller-phone">Phone number</label>
-                  <input
-                    autoComplete="tel"
-                    id="seller-phone"
-                    onChange={(event) =>
-                      updateRegistration('phone_number', event.target.value)
-                    }
-                    required
-                    type="tel"
-                    value={registration.phone_number}
-                  />
+                  <div className="seller-phone-field">
+                    <div className="seller-country-picker">
+                      <button
+                        aria-expanded={isPhoneCountryOpen}
+                        aria-haspopup="listbox"
+                        aria-label="Phone country code"
+                        className="seller-phone-country-trigger"
+                        onClick={() => setIsPhoneCountryOpen((open) => !open)}
+                        type="button"
+                      >
+                        <img
+                          alt=""
+                          height="18"
+                          src={`https://flagcdn.com/w20/${selectedPhoneCountry[0].toLowerCase()}.png`}
+                          width="20"
+                        />
+                        <span>{selectedPhoneCountry[1]}</span>
+                        <span className="seller-phone-dial-code">
+                          {selectedPhoneCountry[2]}
+                        </span>
+                        <span aria-hidden="true" className="seller-country-chevron">
+                          {isPhoneCountryOpen ? '⌃' : '⌄'}
+                        </span>
+                      </button>
+                      {isPhoneCountryOpen && (
+                        <div className="seller-country-menu" role="listbox">
+                          <input
+                            aria-label="Search countries"
+                            autoFocus
+                            className="seller-country-search"
+                            onChange={(event) =>
+                              setPhoneCountrySearch(event.target.value)
+                            }
+                            placeholder="Search countries"
+                            type="search"
+                            value={phoneCountrySearch}
+                          />
+                          <div className="seller-country-options">
+                            {filteredPhoneCountries.map(
+                              ([code, label, dialCode]) => (
+                                <button
+                                  aria-selected={code === phoneCountryCode}
+                                  className="seller-country-option"
+                                  key={code}
+                                  onClick={() => {
+                                    setPhoneCountryCode(code);
+                                    setPhoneCountrySearch('');
+                                    setIsPhoneCountryOpen(false);
+                                  }}
+                                  role="option"
+                                  type="button"
+                                >
+                                  <img
+                                    alt=""
+                                    height="18"
+                                    src={`https://flagcdn.com/w20/${code.toLowerCase()}.png`}
+                                    width="20"
+                                  />
+                                  <span>{label}</span>
+                                  <span className="seller-phone-dial-code">
+                                    {dialCode}
+                                  </span>
+                                  {code === phoneCountryCode && (
+                                    <span aria-hidden="true" className="seller-country-check">
+                                      ✓
+                                    </span>
+                                  )}
+                                </button>
+                              )
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                    <input
+                      autoComplete="tel-national"
+                      id="seller-phone"
+                      inputMode="tel"
+                      onChange={(event) => setPhoneNumber(event.target.value)}
+                      placeholder="555 0100"
+                      required
+                      type="tel"
+                      value={phoneNumber}
+                    />
+                  </div>
 
                   <label htmlFor="seller-country">Country</label>
-                  <input
-                    autoComplete="country-name"
-                    id="seller-country"
-                    onChange={(event) =>
-                      updateRegistration('country', event.target.value)
-                    }
-                    required
-                    value={registration.country}
-                  />
+                  <div className="seller-country-picker">
+                    <button
+                      aria-expanded={isCountryOpen}
+                      aria-haspopup="listbox"
+                      aria-label="Country"
+                      className="seller-phone-country-trigger"
+                      id="seller-country"
+                      onClick={() => setIsCountryOpen((open) => !open)}
+                      type="button"
+                    >
+                      <img
+                        alt=""
+                        height="18"
+                        src={`https://flagcdn.com/w20/${selectedCountry[0].toLowerCase()}.png`}
+                        width="20"
+                      />
+                      <span>
+                        {selectedCountry?.[1] ?? 'Select your country'}
+                      </span>
+                      <span aria-hidden="true" className="seller-country-chevron">
+                        {isCountryOpen ? '^' : 'v'}
+                      </span>
+                    </button>
+                    {isCountryOpen && (
+                      <div className="seller-country-menu" role="listbox">
+                        <input
+                          aria-label="Search countries"
+                          autoFocus
+                          className="seller-country-search"
+                          onChange={(event) => setCountrySearch(event.target.value)}
+                          placeholder="Search countries"
+                          type="search"
+                          value={countrySearch}
+                        />
+                        <div className="seller-country-options">
+                          {filteredCountries.map(([code, label]) => (
+                            <button
+                              aria-selected={code === registration.country}
+                              className="seller-country-option seller-country-option--plain"
+                              key={code}
+                              onClick={() => {
+                                updateRegistration('country', code);
+                                setCountrySearch('');
+                                setIsCountryOpen(false);
+                              }}
+                              role="option"
+                              type="button"
+                            >
+                              <img
+                                alt=""
+                                height="18"
+                                src={`https://flagcdn.com/w20/${code.toLowerCase()}.png`}
+                                width="20"
+                              />
+                              <span>{label}</span>
+                              {code === registration.country && (
+                                <span aria-hidden="true" className="seller-country-check">
+                                  ✓
+                                </span>
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
 
                   <label htmlFor="seller-password">Password</label>
-                  <input
+                  <PasswordInput
                     autoComplete="new-password"
                     id="seller-password"
                     onChange={(event) =>
@@ -373,18 +634,32 @@ export default function SellerRegisterPage() {
                   noValidate
                 >
                   <label htmlFor="seller-otp">Verification code</label>
-                  <input
-                    autoComplete="one-time-code"
-                    id="seller-otp"
-                    inputMode="numeric"
-                    maxLength={6}
-                    onChange={(event) =>
-                      setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))
-                    }
-                    pattern="\d{4}"
-                    required
-                    value={otp}
-                  />
+                  <div
+                    role="group"
+                    aria-label="Six-digit verification code"
+                    className="seller-otp-inputs"
+                  >
+                    {Array.from({ length: 6 }, (_, index) => (
+                      <input
+                        aria-label={`Verification digit ${index + 1}`}
+                        autoComplete={index === 0 ? 'one-time-code' : 'off'}
+                        className="seller-otp-input"
+                        inputMode="numeric"
+                        key={index}
+                        maxLength={1}
+                        onChange={(event) => updateOtpDigit(index, event.target.value)}
+                        onKeyDown={(event) => handleOtpKeyDown(index, event)}
+                        onPaste={handleOtpPaste}
+                        ref={(element) => {
+                          otpInputRefs.current[index] = element;
+                        }}
+                        required={index === 0}
+                        id={index === 0 ? 'seller-otp' : undefined}
+                        onFocus={(event) => event.target.select()}
+                        value={otp[index]?.trim() ?? ''}
+                      />
+                    ))}
+                  </div>
                   <button
                     className="auth-submit"
                     disabled={isSubmitting}
@@ -493,17 +768,28 @@ export default function SellerRegisterPage() {
               </>
             )}
 
-            {step === 'complete' && createdShop && (
-              <div className="auth-success" role="status">
-                <h2>Your shop is ready</h2>
-                <p>{createdShop.name}</p>
-                <p>{createdShop.category}</p>
-                <Link href="/dashboard/payments">Set up payouts (Stripe Connect)</Link>
-                <Link href="/dashboard/discount-codes">Manage discount codes</Link>
-                <Link href="/dashboard/all-products">Manage products</Link>
-                <a href={process.env.NEXT_PUBLIC_USER_UI_URL ?? 'http://localhost:3000'}>
-                  Continue to the storefront
-                </a>
+            {step === 'connect' && createdShop && (
+              <div className="seller-withdraw-card" role="status">
+                <h2>Withdraw method</h2>
+                <button
+                  className="seller-stripe-connect-button"
+                  disabled={isSubmitting}
+                  onClick={async () => {
+                    setError('');
+                    setIsSubmitting(true);
+                    try {
+                      const { url } = await createStripeConnectLink();
+                      window.location.assign(url);
+                    } catch (requestError) {
+                      setError(getSellerApiErrorMessage(requestError));
+                      setIsSubmitting(false);
+                    }
+                  }}
+                  type="button"
+                >
+                  <span aria-label="Stripe" className="seller-stripe-mark">S</span>
+                  {isSubmitting ? 'Opening Stripe…' : 'Connect Stripe'}
+                </button>
                 <button
                   className="auth-secondary seller-sign-out"
                   disabled={isSubmitting}

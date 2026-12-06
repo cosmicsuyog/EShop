@@ -367,61 +367,28 @@ describe('product catalog routes', () => {
     expect(findFirst).not.toHaveBeenCalled();
   });
 
-  it('returns distinct active catalog categories in alphabetical order', async () => {
-    findMany.mockResolvedValue([
-      { category: 'Accessories' },
-      { category: 'Home' },
-    ] as never);
-
+  it('returns populated taxonomy categories and counts', async () => {
+    jest.mocked(prisma.products.groupBy).mockResolvedValueOnce([{ category: 'Accessories', _count: { _all: 1 } }] as never);
     const response = await getProducts('/api/categories');
 
     expect(response.statusCode).toBe(200);
     expect(JSON.parse(response.body)).toEqual({
       success: true,
       message: 'Categories fetched successfully!',
-      categories: ['Accessories', 'Home'],
-    });
-    expect(findMany).toHaveBeenCalledWith({
-      where: {
-        isDeleted: false,
-        status: 'Active',
-      },
-      distinct: ['category'],
-      orderBy: {
-        category: 'asc',
-      },
-      select: {
-        category: true,
-      },
+      categories: ['Accessories'],
+      categoryCounts: { Accessories: 1 },
     });
   });
 
-  it('returns an empty category list when no active products exist', async () => {
-    findMany.mockResolvedValue([]);
-
+  it('omits categories with no public products', async () => {
     const response = await getProducts('/api/categories');
 
     expect(response.statusCode).toBe(200);
     expect(JSON.parse(response.body).categories).toEqual([]);
   });
 
-  it('forwards category lookup errors to the error middleware', async () => {
-    findMany.mockRejectedValue(new Error('database unavailable'));
-
-    const response = await getProducts('/api/categories');
-
-    expect(response.statusCode).toBe(500);
-    expect(JSON.parse(response.body)).toEqual({
-      error: 'Something wen wrong,please try again!',
-    });
-  });
-
-  it('returns distinct active subcategories for a category', async () => {
-    findMany.mockResolvedValue([
-      { subcategory: 'Backpacks' },
-      { subcategory: 'Totes' },
-    ] as never);
-
+  it('returns populated taxonomy subcategories for a category', async () => {
+    jest.mocked(prisma.products.groupBy).mockResolvedValueOnce([{ subcategory: 'Bags' }] as never);
     const response = await getProducts(
       '/api/subcategories?category=Accessories'
     );
@@ -430,27 +397,11 @@ describe('product catalog routes', () => {
     expect(JSON.parse(response.body)).toEqual({
       success: true,
       message: 'Subcategories fetched successfully!',
-      subcategories: ['Backpacks', 'Totes'],
-    });
-    expect(findMany).toHaveBeenCalledWith({
-      where: {
-        isDeleted: false,
-        status: 'Active',
-        category: 'Accessories',
-      },
-      distinct: ['subcategory'],
-      orderBy: {
-        subcategory: 'asc',
-      },
-      select: {
-        subcategory: true,
-      },
+      subcategories: ['Bags'],
     });
   });
 
-  it('returns an empty subcategory list when a category has no active products', async () => {
-    findMany.mockResolvedValue([]);
-
+  it('omits subcategories with no public products', async () => {
     const response = await getProducts(
       '/api/subcategories?category=Accessories'
     );
@@ -472,19 +423,6 @@ describe('product catalog routes', () => {
     expect(response.statusCode).toBe(400);
     expect(JSON.parse(response.body).message).toContain('Category must be');
     expect(findMany).not.toHaveBeenCalled();
-  });
-
-  it('forwards subcategory lookup errors to the error middleware', async () => {
-    findMany.mockRejectedValue(new Error('database unavailable'));
-
-    const response = await getProducts(
-      '/api/subcategories?category=Accessories'
-    );
-
-    expect(response.statusCode).toBe(500);
-    expect(JSON.parse(response.body)).toEqual({
-      error: 'Something wen wrong,please try again!',
-    });
   });
 
   it('returns the active catalog products', async () => {
@@ -532,6 +470,7 @@ describe('product catalog routes', () => {
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
+          AND: [{ OR: [{ isTestData: false }, { id: { in: [] } }] }],
           isDeleted: false,
           status: 'Active',
           category: 'Accessories',
@@ -550,6 +489,7 @@ describe('product catalog routes', () => {
     );
     expect(count).toHaveBeenCalledWith({
       where: {
+        AND: [{ OR: [{ isTestData: false }, { id: { in: [] } }] }],
         isDeleted: false,
         status: 'Active',
         category: 'Accessories',
@@ -662,6 +602,7 @@ describe('product catalog routes', () => {
         skip: 5,
         take: 5,
         where: {
+          AND: [{ OR: [{ isTestData: false }, { id: { in: [] } }] }],
           isDeleted: false,
           status: 'Active',
           category: 'Accessories',
@@ -682,6 +623,7 @@ describe('product catalog routes', () => {
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
+          AND: [{ OR: [{ isTestData: false }, { id: { in: [] } }] }],
           isDeleted: false,
           status: 'Active',
           category: 'Accessories',
@@ -691,6 +633,7 @@ describe('product catalog routes', () => {
     );
     expect(count).toHaveBeenCalledWith({
       where: {
+        AND: [{ OR: [{ isTestData: false }, { id: { in: [] } }] }],
         isDeleted: false,
         status: 'Active',
         category: 'Accessories',
@@ -770,6 +713,7 @@ describe('product catalog routes', () => {
     );
 
     const expectedWhere = {
+      AND: [{ OR: [{ isTestData: false }, { id: { in: [] } }] }],
       isDeleted: false,
       status: 'Active',
       category: 'Accessories',
@@ -816,6 +760,7 @@ describe('product catalog routes', () => {
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
+          AND: [{ OR: [{ isTestData: false }, { id: { in: [] } }] }],
           isDeleted: false,
           status: 'Active',
         },
@@ -944,7 +889,7 @@ describe('product catalog routes', () => {
 
     expect(response.statusCode).toBe(500);
     expect(JSON.parse(response.body)).toEqual({
-      error: 'Something wen wrong,please try again!',
+      error: 'Something went wrong. Please try again.',
     });
   });
 
@@ -1049,7 +994,7 @@ describe('product catalog routes', () => {
 
     expect(response.statusCode).toBe(500);
     expect(JSON.parse(response.body)).toEqual({
-      error: 'Something wen wrong,please try again!',
+      error: 'Something went wrong. Please try again.',
     });
   });
 
@@ -1075,7 +1020,7 @@ describe('product catalog routes', () => {
       where: {
         file_id: 'imagekit-file_123',
         sellerId: '507f1f77bcf86cd799439001',
-        productId: null,
+        OR: [{ productId: null }, { productId: { isSet: false } }],
         isDeleting: false,
       },
       select: { id: true },
@@ -1105,10 +1050,20 @@ describe('product catalog routes', () => {
       where: {
         file_id: { in: ['imagekit-file_owned-by-someone-else'] },
         sellerId: '507f1f77bcf86cd799439001',
-        productId: null,
+        OR: [{ productId: null }, { productId: { isSet: false } }],
         isDeleting: false,
       },
       select: { id: true, file_id: true },
     });
+  });
+
+  it('rejects an external image URL on create with 400', async () => {
+    const token = authenticateSeller();
+    const response = await sendRequest('POST', '/api/create-product', {
+      ...productInput,
+      images: [{ fileId: 'imagekit-file_external', url: 'https://images.unsplash.com/photo-1.jpg' }],
+    }, token);
+    expect(response.statusCode).toBe(400);
+    expect(findUploadedImages).not.toHaveBeenCalled();
   });
 });

@@ -3,44 +3,27 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
+  "main": "main.cjs",
   "nx": {
     "name": "product-service",
     "projectType": "application",
     "sourceRoot": "apps/product-service/src",
     "targets": {
       "build": {
-        "executor": "@nx/esbuild:esbuild",
+        "executor": "@nx/webpack:webpack",
         "outputs": ["{options.outputPath}"],
         "defaultConfiguration": "production",
         "options": {
-          "platform": "node",
           "outputPath": "apps/product-service/dist",
-          "format": ["cjs"],
-          "bundle": true,
           "main": "apps/product-service/src/main.ts",
           "tsConfig": "apps/product-service/tsconfig.app.json",
-          "external": ["express"],
-          "assets": [],
-          "esbuildOptions": {
-            "sourcemap": true,
-            "alias": {
-              "@packages": "./Packages"
-            },
-            "outExtension": {
-              ".js": ".cjs"
-            }
-          }
+          "webpackConfig": "apps/product-service/webpack.config.cjs",
+          "isolatedConfig": true
         },
         "configurations": {
           "development": {},
           "production": {
-            "generateLockfile": true,
-            "esbuildOptions": {
-              "sourcemap": false,
-              "outExtension": {
-                ".js": ".cjs"
-              }
-            }
+            "generateLockfile": true
           }
         }
       },
@@ -50,7 +33,8 @@
         "dependsOn": ["build"],
         "options": {
           "buildTarget": "product-service:build",
-          "runBuildTargetDependencies": false
+          "runBuildTargetDependencies": false,
+          "watch": false
         },
         "configurations": {
           "development": {

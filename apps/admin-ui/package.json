@@ -1,0 +1,16 @@
+{
+  "name": "@./admin-ui",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": { "dev": "next dev -p 3002" },
+  "nx": {
+    "name": "admin-ui",
+    "projectType": "application",
+    "sourceRoot": "apps/admin-ui/src",
+    "targets": {
+      "build": { "executor": "@nx/next:build", "options": { "root": "apps/admin-ui", "outputPath": "dist/apps/admin-ui" } },
+      "serve": { "executor": "@nx/next:server", "defaultConfiguration": "development", "options": { "buildTarget": "admin-ui:build", "dev": true, "port": 3002 }, "configurations": { "development": { "buildTarget": "admin-ui:build", "dev": true, "port": 3002 }, "production": { "buildTarget": "admin-ui:build:production", "dev": false } } },
+      "lint": { "executor": "@nx/eslint:lint", "options": { "lintFilePatterns": ["apps/admin-ui/**/*.{ts,tsx}"] } }
+    }
+  }
+}

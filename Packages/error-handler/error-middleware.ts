@@ -7,6 +7,8 @@ export const errorMiddleware = (err :Error , req:Request ,res :Response,next:Nex
         return res.status(err.statusCode).json({
             status:"error",
             message:err.message,
+            ...('code' in err && typeof err.code === 'string' ? { code: err.code } : {}),
+            ...('maxAllowed' in err && typeof err.maxAllowed === 'number' ? { maxAllowed: err.maxAllowed } : {}),
             ...(err.details && {details:err.details}),
         });
     }
@@ -14,6 +16,6 @@ export const errorMiddleware = (err :Error , req:Request ,res :Response,next:Nex
     console.log("Unhandled Error:",err);
 
     return res.status(500).json({
-        error:"Something wen wrong,please try again!"
+        error:"Something went wrong. Please try again."
     })
 }

@@ -32,9 +32,9 @@ type AuthContextValue = {
   restoreSession: () => Promise<void>;
   clearSession: () => void;
   refreshCart: () => Promise<void>;
-  addToCart: (productId: string, quantity?: number) => Promise<void>;
-  updateCartQuantity: (productId: string, quantity: number) => Promise<void>;
-  removeCartItem: (productId: string) => Promise<void>;
+  addToCart: (productId: string, quantity?: number, variantId?: string | null) => Promise<void>;
+  updateCartQuantity: (productId: string, quantity: number, variantId?: string | null) => Promise<void>;
+  removeCartItem: (productId: string, variantId?: string | null) => Promise<void>;
   clearCart: () => Promise<void>;
 };
 
@@ -106,20 +106,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const addToCart = useCallback(
-    (productId: string, quantity = 1) =>
-      runCartMutation(() => addProductToCart(productId, quantity)),
+    (productId: string, quantity = 1, variantId: string | null = null) =>
+      runCartMutation(() => addProductToCart(productId, quantity, variantId)),
     [runCartMutation]
   );
 
   const updateCartQuantity = useCallback(
-    (productId: string, quantity: number) =>
-      runCartMutation(() => setCartItemQuantity(productId, quantity)),
+    (productId: string, quantity: number, variantId?: string | null) =>
+      runCartMutation(() => setCartItemQuantity(productId, quantity, variantId)),
     [runCartMutation]
   );
 
   const removeCartItem = useCallback(
-    (productId: string) =>
-      runCartMutation(() => removeProductFromCart(productId)),
+    (productId: string, variantId: string | null = null) =>
+      runCartMutation(() => removeProductFromCart(productId, variantId)),
     [runCartMutation]
   );
 

@@ -1,0 +1,98 @@
+[
+  {
+    "title": "Botanical Hand Cream Duo",
+    "slug": "demo-botanical-hand-cream-duo",
+    "category": "Personal Care",
+    "subcategory": "Hand Care",
+    "short_description": "Two lightly scented hand creams in a convenient sample gift set.",
+    "detailed_description": "Demo product. A sample pair of travel-size hand creams with botanical-inspired scents. This listing is sample catalog content; product and ingredient details are not for sale.",
+    "sale_price": 16,
+    "regular_price": 21,
+    "stock": 20,
+    "tags": [
+      "demo",
+      "gift set",
+      "personal care"
+    ]
+  },
+  {
+    "title": "Canvas Market Tote",
+    "slug": "demo-canvas-market-tote",
+    "category": "Accessories",
+    "subcategory": "Bags",
+    "short_description": "A roomy canvas tote for errands, books, and everyday carry.",
+    "detailed_description": "Demo product. A reusable cotton-canvas tote with reinforced handles and a simple, versatile shape for daily use.",
+    "sale_price": 26,
+    "regular_price": 34,
+    "stock": 18,
+    "tags": [
+      "demo",
+      "tote",
+      "everyday"
+    ]
+  },
+  {
+    "title": "Everyday Stoneware Mug",
+    "slug": "demo-everyday-stoneware-mug",
+    "category": "Home & Living",
+    "subcategory": "Drinkware",
+    "short_description": "A durable stoneware mug for slow mornings and everyday coffee.",
+    "detailed_description": "Demo product. A comfortable, everyday stoneware mug with a softly speckled glaze and an easy-to-hold handle. Suitable for coffee, tea, and other favorite drinks.",
+    "sale_price": 18,
+    "regular_price": 24,
+    "stock": 24,
+    "tags": [
+      "demo",
+      "ceramic",
+      "drinkware"
+    ]
+  },
+  {
+    "title": "Linen Cushion Cover",
+    "slug": "demo-linen-cushion-cover",
+    "category": "Home & Living",
+    "subcategory": "Soft Furnishings",
+    "short_description": "A textured linen-blend cover to refresh a favorite cushion.",
+    "detailed_description": "Demo product. A relaxed woven cushion cover with a clean envelope closure. Cushion insert is not included. The listed details and pricing are sample data.",
+    "sale_price": 22,
+    "regular_price": 29,
+    "stock": 15,
+    "tags": [
+      "demo",
+      "linen",
+      "home decor"
+    ]
+  },
+  {
+    "title": "Pour-Over Coffee Set",
+    "slug": "demo-pour-over-coffee-set",
+    "category": "Kitchen",
+    "subcategory": "Coffee & Tea",
+    "short_description": "A simple starter set for making pour-over coffee at home.",
+    "detailed_description": "Demo product. A sample pour-over set featuring a ceramic dripper and matching cup. Product details and pricing are placeholders for catalog demonstration.",
+    "sale_price": 34,
+    "regular_price": 45,
+    "stock": 12,
+    "tags": [
+      "demo",
+      "coffee",
+      "kitchen"
+    ]
+  },
+  {
+    "title": "Rechargeable Table Lamp",
+    "slug": "demo-rechargeable-table-lamp",
+    "category": "Home & Living",
+    "subcategory": "Lighting",
+    "short_description": "A compact cordless lamp with a warm, adjustable glow.",
+    "detailed_description": "Demo product. A minimal rechargeable table lamp designed for a desk, bedside table, or reading nook. The listed details and pricing are sample data.",
+    "sale_price": 42,
+    "regular_price": 56,
+    "stock": 9,
+    "tags": [
+      "demo",
+      "lighting",
+      "home"
+    ]
+  }
+]

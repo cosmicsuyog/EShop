@@ -9,6 +9,8 @@ Auth routes are mounted at /api and are reachable through the gateway at http://
 | POST | /api/user-registration | Public | Request customer registration/OTP |
 | POST | /api/verify-registration | Public | Verify registration OTP |
 | POST | /api/login-user | Public | Sign in |
+| POST | /api/google-sign-in-challenge | Trusted storefront origin | Issue a short-lived one-time nonce for Google sign-in |
+| POST | /api/login-google | Trusted storefront origin | Verify a Google ID token and sign in or create/link the customer account by Google subject |
 | GET | /api/auth/logged-in-user | Customer session | Read current customer profile |
 | POST | /api/auth/refresh-token | Refresh cookie and trusted storefront origin | Rotate customer session |
 | POST | /api/auth/logout-user | Customer browser/session | Revoke session and clear cookies |
@@ -17,6 +19,14 @@ Auth routes are mounted at /api and are reachable through the gateway at http://
 | POST | /api/reset-password-user | Reset grant | Set a new customer password |
 
 The reset grant is handled by the backend. Do not put reset credentials in URLs, logs, analytics, or client storage.
+
+## User activity analytics
+
+| Method | Route | Access | Purpose |
+| --- | --- | --- | --- |
+| POST | /api/user-events | Customer session | Queue a product view, cart, wishlist, or purchase activity event |
+
+The service derives `userId` from the verified customer session. Clients may send `productId`, `shopId`, `action`, and optional device/location fields, but a caller-supplied user ID is ignored. Events are forwarded to Kafka topic `users_events` for batched analytics processing.
 
 ## Customer cart
 

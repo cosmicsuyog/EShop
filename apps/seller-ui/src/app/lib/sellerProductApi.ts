@@ -6,6 +6,7 @@ export type SellerProduct = {
   slug: string;
   category: string;
   subcategory: string;
+  highlights?: string[];
   short_description: string;
   detailed_description: string;
   video_url: string | null;
@@ -18,6 +19,7 @@ export type SellerProduct = {
   regular_price: number;
   rattings: number;
   warranty: string | null;
+  attributes?: { key: string; value: string }[];
   isDeleted: boolean;
   deletedAt: string | null;
   images: { url: string }[];
@@ -27,6 +29,7 @@ export type SellerProduct = {
 export type SellerProductInput = {
   title: string;
   slug: string;
+  highlights?: string[];
   short_description: string;
   detailed_description: string;
   category: string;
@@ -41,7 +44,8 @@ export type SellerProductInput = {
   video_url?: string;
   warranty?: string;
   cash_on_delivery?: string;
-  images?: { fileId: string }[];
+  images?: { fileId: string; url: string }[];
+  attributes?: { key: string; value: string }[];
 };
 
 export type UploadedSellerProductImage = {
@@ -74,6 +78,20 @@ export const getSellerProducts = async () => {
   return products;
 };
 
+export const getProductCategories = async (): Promise<string[]> => {
+  const { data } = await sellerApi.get('/product/api/categories');
+  return Array.isArray(data?.categories)
+    ? data.categories.filter((category: unknown): category is string => typeof category === 'string')
+    : [];
+};
+
+export const getProductSubcategories = async (category: string): Promise<string[]> => {
+  const { data } = await sellerApi.get('/product/api/subcategories', { params: { category } });
+  return Array.isArray(data?.subcategories)
+    ? data.subcategories.filter((subcategory: unknown): subcategory is string => typeof subcategory === 'string')
+    : [];
+};
+
 export const createSellerProduct = async (input: SellerProductInput) => {
   const { data } = await sellerApi.post('/product/api/create-product', input);
   const product: unknown = data?.product;
@@ -81,6 +99,12 @@ export const createSellerProduct = async (input: SellerProductInput) => {
     throw new Error('The product service returned an invalid product.');
   }
   return product;
+};
+
+export const updateSellerProduct = async (productId: string, input: SellerProductInput) => {
+  const { data } = await sellerApi.put(`/product/api/seller/products/${encodeURIComponent(productId)}`, input);
+  if (!isSellerProduct(data?.product)) throw new Error('The product service returned an invalid product.');
+  return data.product;
 };
 
 const isUploadedSellerProductImage = (
@@ -133,7 +157,7 @@ export const uploadSellerProductImage = async (file: File) => {
 
 export const deleteSellerProductImage = async (fileId: string) => {
   const { data } = await sellerApi.delete('/product/api/delete-product-image', {
-    data: { fileId },
+    params: { fileId },
   });
   return data;
 };

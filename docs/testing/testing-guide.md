@@ -30,4 +30,7 @@ The five projects and commands are in [E2E testing](e2e-testing.md). UI browser 
 
 .github/workflows/ci.yml runs Nx affected lint, test, and build on pull requests and pushes to master. The workflow does not run the five E2E projects or Prisma/database checks. Treat CI status separately from local E2E and infrastructure verification.
 
-Historical results and caveats are recorded in [project status](../../PROJECT_COMPLETION.md). Re-run relevant checks after code changes; documentation does not assert that the latest tree has passed them.
+Re-run relevant checks after code changes; documentation does not assert that the latest tree has passed them. See [known limitations](../project/known-limitations.md) for unverified integrations.
+### Product image behavior
+
+Seller-created products with no uploaded ImageKit images are saved as `Draft` with an empty `images` relation and are not published to the customer catalog. The create form displays “Add at least one image to publish”. Uploaded image URLs must use the configured ImageKit endpoint (`IMAGEKIT_URL_ENDPOINT`); test-only endpoint overrides are limited to `NODE_ENV=test` via `E2E_IMAGEKIT_URL_ENDPOINT`.

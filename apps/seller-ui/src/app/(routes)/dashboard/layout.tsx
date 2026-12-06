@@ -1,25 +1,55 @@
+'use client';
+
 import type { ReactNode } from 'react';
-import { SellerLogoutButton } from '../../components/SellerLogoutButton';
+import Link from 'next/link';
+import { SellerDashboardNavigation } from '../../components/SellerDashboardNavigation';
+import { useEffect, useState } from 'react';
+import { SellerWebSocketProvider } from '../../context/websocket-context';
+
+const storefrontUrl =
+  process.env.NEXT_PUBLIC_USER_UI_URL ?? 'http://localhost:3000';
 
 export default function SellerDashboardLayout({
   children,
 }: {
   children: ReactNode;
 }) {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    document.body.style.overflow = sidebarOpen ? 'hidden' : '';
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [sidebarOpen]);
+
   return (
-    <div className="seller-dashboard-shell">
+    <div className={`seller-dashboard-shell${sidebarOpen ? ' seller-sidebar-open' : ''}`}>
+      <button aria-label="Open seller menu" className="seller-mobile-menu-toggle" onClick={() => setSidebarOpen(true)} type="button">
+        <span aria-hidden="true" />
+        <span aria-hidden="true" />
+        <span aria-hidden="true" />
+      </button>
+      <button aria-label="Close seller menu" className="seller-mobile-sidebar-backdrop" onClick={() => setSidebarOpen(false)} type="button" />
       <aside className="seller-dashboard-sidebar" aria-label="Seller menu">
-        <p className="catalog-eyebrow">SELLER WORKSPACE</p>
-        <nav>
-          <a href="/dashboard">Overview</a>
-          <a href="/dashboard/all-products">Products</a>
-          <a href="/dashboard/create-product">Add a product</a>
-          <a href="/dashboard/discount-codes">Discount codes</a>
-          <a href="/dashboard/payments">Payouts</a>
-        </nav>
-        <SellerLogoutButton />
+        <button aria-label="Close seller menu" className="seller-mobile-sidebar-close" onClick={() => setSidebarOpen(false)} type="button">
+          <span aria-hidden="true" />
+          <span aria-hidden="true" />
+        </button>
+        <SellerDashboardNavigation />
       </aside>
-      <main className="seller-dashboard-main">{children}</main>
+      <div className="seller-dashboard-main">
+        <header className="seller-dashboard-topbar">
+          <div>
+            <p>SELLER CONSOLE</p>
+            <strong>Manage your business</strong>
+          </div>
+          <Link href={storefrontUrl} rel="noreferrer" target="_blank">
+            View storefront <span aria-hidden="true">↗</span>
+          </Link>
+        </header>
+        <SellerWebSocketProvider><div className="seller-dashboard-content">{children}</div></SellerWebSocketProvider>
+      </div>
     </div>
   );
 }

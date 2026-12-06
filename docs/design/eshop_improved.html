@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>eshop – find something worth keeping</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#FFFFFF;--sf:#F5F6F9;--ink:#0F1217;--mut:#5C6474;--ln:#E4E7EE;--ac:#4338CA;--on-ac:#fff;--pk:#4338CA;--mn:#16A34A;
+--k1:#E4F0EA;--k2:#F5ECDD;--k3:#E3EBF7;--k4:#F7E4E8;--k5:#E9E4F7;--k6:#E8EAEE;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root[data-theme="dark"]{--bg:#0B0D12;--sf:#141720;--ink:#F2F0EA;--mut:#8E95A5;--ln:#232836;--ac:#B4A5FF;--on-ac:#0B0D12;--pk:#B4A5FF;--mn:#8FF0CF;
+--k1:#1F2D29;--k2:#33291F;--k3:#1E2838;--k4:#35232A;--k5:#2A2540;--k6:#262A33}
+*{box-sizing:border-box;margin:0}
+html{scroll-padding-top:90px}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.6 "Geist",system-ui,sans-serif;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+h1,h2,h3,.bf{font-family:"Geist",system-ui,sans-serif;font-weight:700;letter-spacing:-.035em;line-height:1}
+button,input,select{font:inherit}button{color:inherit;cursor:pointer}a{color:inherit}
+:focus-visible{outline:2px solid var(--ac);outline-offset:3px}
+.wrap{max-width:1320px;margin:0 auto;padding:0 28px}
+.sm{font-size:13px;color:var(--mut)}
+.ic{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.hi{display:grid;color:var(--mut)}
+.hrt{display:grid;place-items:center}.hrt[aria-pressed="true"] .ic{fill:currentColor}
+.pb .ic{width:17px;height:17px}
+#prog{position:fixed;left:0;top:0;height:3px;width:100%;background:linear-gradient(90deg,var(--ac),var(--pk));transform:scaleX(0);transform-origin:left;z-index:120}
+#cur{position:fixed;left:-17px;top:-17px;width:34px;height:34px;border:1.5px solid var(--ac);border-radius:50%;pointer-events:none;z-index:130;opacity:0}
+@media (hover:none){#cur{display:none}}
+#ld{position:fixed;inset:0;z-index:200;display:grid;place-items:center;pointer-events:none}
+#ld i{position:absolute;left:0;right:0;height:50%;background:var(--ac)}
+#ld i:first-child{top:0}#ld i:nth-child(2){bottom:0}
+#ld b{position:relative;font:800 clamp(64px,13vw,170px)/1 "Geist";letter-spacing:-.06em;color:var(--on-ac)}
+/* floating nav */
+.nav{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:0;right:0;margin-inline:auto;width:min(1120px,calc(100% - 24px));height:62px;z-index:60;border-radius:99px;display:flex;align-items:center;gap:8px;padding:0 9px 0 22px;background:color-mix(in srgb,var(--bg) 66%,transparent);backdrop-filter:blur(20px) saturate(1.5);border:1px solid var(--ln);box-shadow:0 10px 30px -18px rgba(15,18,23,.25);transition:width .5s cubic-bezier(.2,.8,.2,1),background .3s}
+.nav.sc{width:min(900px,calc(100% - 24px))}
+.logo{font:800 24px "Geist";letter-spacing:-.05em;text-decoration:none;display:flex;gap:9px;align-items:center;margin-right:14px}
+.logo i{width:16px;height:16px;border-radius:50% 50% 50% 4px;background:linear-gradient(135deg,var(--ac),var(--pk));display:inline-block}
+.links{position:relative;display:flex;gap:2px;margin:0 auto 0 6px}
+.links a{position:relative;z-index:1;padding:9px 18px;font-weight:600;font-size:14.5px;color:var(--mut);text-decoration:none;border-radius:99px;transition:color .25s}
+.links a:hover,.links a.on{color:var(--ink)}
+.ind{position:absolute;top:0;left:0;height:100%;width:0;border-radius:99px;background:var(--sf);border:1px solid var(--ln);opacity:0}
+.act{display:flex;align-items:center;gap:8px}
+.sbox{display:flex;align-items:center;height:42px;border-radius:99px;border:1px solid var(--ln);background:var(--sf);overflow:hidden;width:42px}
+.sbox button{flex:none;width:40px;height:40px;border:0;background:none;display:grid;place-items:center}
+.sbox input{flex:1;min-width:0;border:0;background:none;color:inherit;font-size:14px;outline:0;padding-right:14px}
+.pb{height:42px;min-width:42px;padding:0 14px;border-radius:99px;border:1px solid var(--ln);background:var(--sf);display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:14px}
+.pb:hover{border-color:var(--ac)}
+.pb b{background:var(--ac);color:var(--on-ac);border-radius:99px;min-width:20px;height:20px;font-size:12px;display:grid;place-items:center;padding:0 5px}
+.av{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,var(--ac),var(--pk));color:var(--on-ac);font:800 16px "Geist";display:grid;place-items:center;border:0}
+.burger{display:none}
+.mp{position:fixed;top:calc(86px + env(safe-area-inset-top,0px));left:12px;right:12px;z-index:59;background:var(--sf);border:1px solid var(--ln);border-radius:26px;padding:12px;display:none;flex-direction:column}
+.mp.on{display:flex}
+.mp a{padding:14px 16px;text-decoration:none;font:700 22px "Geist";letter-spacing:-.03em;border-radius:14px}
+.mp a:hover{background:var(--bg)}
+/* hero */
+.heroS{position:relative;overflow:hidden}
+.orb{display:none;position:absolute;border-radius:50%;filter:blur(90px);opacity:.38;pointer-events:none}
+.o1{width:520px;height:520px;background:var(--ac);left:-140px;top:60px}
+.o2{width:420px;height:420px;background:var(--pk);left:34%;bottom:-120px;opacity:.22}
+.o3{width:360px;height:360px;background:var(--mn);right:-100px;top:-60px;opacity:.16}
+.hero{position:relative;display:grid;grid-template-columns:1.1fr 1fr;gap:40px;align-items:center;padding-top:104px;padding-bottom:40px}
+.hl{display:flex;flex-direction:column;justify-content:center;padding:16px 0}
+.eb{display:inline-flex;align-items:center;gap:10px;font-size:14px;font-weight:500;color:var(--mut);border:1px solid var(--ln);background:color-mix(in srgb,var(--sf) 70%,transparent);border-radius:99px;padding:7px 16px;align-self:flex-start}
+.eb i{width:8px;height:8px;border-radius:50%;background:var(--mn);box-shadow:0 0 0 0 var(--mn);animation:pu 2s infinite}
+@keyframes pu{70%{box-shadow:0 0 0 10px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.hero h1{font-size:clamp(46px,7.4vw,112px);margin:20px 0 18px;line-height:.93;font-weight:800}
+.hero h1 .ln{display:block}
+.hero h1 .ln:nth-child(2){color:var(--ac)}
+.hero h1 .ln:nth-child(2) .w{padding-right:.1em}
+.w{display:inline-block;overflow:hidden;vertical-align:top;padding:0 .04em .14em 0;margin-right:.14em}
+.i{display:inline-block}
+.sub{max-width:46ch;font-size:19px;color:var(--mut)}
+.hs{display:flex;align-items:center;gap:8px;margin-top:24px;max-width:520px;background:var(--sf);border:1px solid var(--ln);border-radius:18px;padding:7px 7px 7px 18px;transition:border-color .25s,box-shadow .25s}
+.hs:focus-within{border-color:var(--ac);box-shadow:0 0 0 5px color-mix(in srgb,var(--ac) 18%,transparent)}
+.hs input{flex:1;min-width:0;border:0;background:none;color:inherit;outline:0;font-size:15.5px}
+.btn{border:1px solid var(--ac);background:var(--ac);color:var(--on-ac);border-radius:13px;padding:13px 24px;font-weight:700;text-decoration:none;display:inline-block}
+.btn.o{background:none;color:var(--ink);border-color:var(--ln)}.btn.o:hover{border-color:var(--ink)}
+.qc{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;max-width:560px}
+.qc button{border:1px solid var(--ln);background:none;border-radius:99px;padding:6px 14px;font-size:13.5px;font-weight:500;color:var(--mut);transition:all .25s}
+.qc button:hover{color:var(--ink);border-color:var(--ac);transform:translateY(-2px)}
+.btns{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}
+.hm{display:flex;gap:40px;margin-top:28px;padding-top:20px;border-top:1px solid var(--ln);max-width:520px}
+.hm b{display:block;font:800 30px "Geist";letter-spacing:-.04em}
+.hm span{font-size:13.5px;color:var(--mut)}
+.vm{height:560px;position:relative;display:grid;grid-template-columns:1fr 1fr;gap:16px;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent)}
+.col{display:flex;flex-direction:column;gap:16px;will-change:transform}
+.col+.col{padding-top:90px}
+.tl{border-radius:20px;padding:14px;aspect-ratio:1/1;display:flex;flex-direction:column;justify-content:space-between;border:1px solid var(--ln)}
+.tl .em{font-size:64px;line-height:1;text-align:center;margin:auto}
+.tl b{font:700 17px "Geist";letter-spacing:-.02em}.tl span{font-size:13.5px;color:var(--mut)}
+/* ticker + stats */
+.tk{border-block:1px solid var(--ln);overflow:hidden;white-space:nowrap;padding:14px 0}
+.tk div{display:inline-block}
+.tk span{display:inline-block;font:700 clamp(20px,2.2vw,28px) "Geist";letter-spacing:-.03em;margin-right:42px}
+.tk span::after{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ac);margin-left:42px;vertical-align:middle}
+.tk span:nth-child(even){color:var(--mut)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;padding:44px 0 0}
+.stats b{display:block;font:800 clamp(40px,4.6vw,64px)/1 "Geist";letter-spacing:-.06em}
+/* shop */
+.sec{padding-top:72px}
+.sh{display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap;margin-bottom:26px}
+.sh h2{font-size:clamp(34px,5vw,72px);font-weight:800}
+.sh p{color:var(--mut);max-width:34ch}
+.shop{display:grid;grid-template-columns:230px 1fr;gap:32px;align-items:start}
+.side{position:sticky;top:104px;display:flex;flex-direction:column;gap:18px}
+.side input,.side select{width:100%;background:var(--sf);border:1px solid var(--ln);color:inherit;border-radius:12px;padding:12px 14px;font-size:14.5px}
+.side input:focus,.side select:focus{outline:0;border-color:var(--ac)}
+.side h4{font-size:13px;font-weight:500;color:var(--mut);margin-bottom:8px}
+.dl{display:flex;flex-direction:column;gap:2px}
+.dl button{display:flex;justify-content:space-between;text-align:left;border:0;background:none;padding:10px 12px;border-radius:10px;font-weight:600;font-size:14.5px;transition:background .2s,transform .3s}
+.dl button:hover{background:var(--sf);transform:translateX(5px)}
+.dl button[aria-pressed="true"]{background:var(--ac);color:var(--on-ac)}
+.dl em{font-style:normal;opacity:.65;font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:20px;overflow:hidden;display:flex;flex-direction:column;will-change:transform}
+.ph{position:relative;aspect-ratio:1/.78;display:grid;place-items:center;overflow:hidden}
+.ph::before{content:"";position:absolute;width:60%;aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.55)}
+.ph .em{position:relative;font-size:76px;transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+.card:hover .em{transform:translateY(-10px) scale(1.12) rotate(-4deg)}
+.tg{position:absolute;top:14px;font-size:12px;font-weight:700;border-radius:99px;padding:4px 11px;background:var(--bg);color:var(--ink)}
+.tg.l{left:14px}.tg.r{right:14px;background:var(--ac);color:var(--on-ac)}
+.sold{position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 62%,transparent);display:grid;place-items:center;font:800 22px "Geist"}
+.hrt{position:absolute;right:14px;bottom:14px;width:38px;height:38px;border-radius:50%;border:0;background:var(--bg);font-size:16px;z-index:2}
+.hrt[aria-pressed="true"]{color:#FF5C7A}
+.qa{position:absolute;left:14px;right:62px;bottom:14px;height:38px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:700;font-size:14px;transform:translateY(60px);transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.card:hover .qa,.qa:focus-visible{transform:none}
+.qa:disabled{display:none}
+@media (hover:none){.qa{transform:none}}
+.bd{padding:14px 18px 16px;display:flex;flex-direction:column;gap:3px}
+.cat{font-size:12.5px;color:var(--mut)}
+.bd h3{font-size:22px;line-height:1.1}
+.pr{display:flex;align-items:baseline;gap:8px;margin-top:8px}
+.pr b{font:800 22px "Geist";letter-spacing:-.03em}.pr s{color:var(--mut);font-size:13.5px}
+.pr em{margin-left:auto;font-style:normal;font-size:13px;color:var(--mut)}
+.empty{grid-column:1/-1;color:var(--mut)}
+.st{padding:80px 0 8px}
+.st p{font:800 clamp(32px,4.8vw,68px)/1.08 "Geist";letter-spacing:-.045em;max-width:26ch}
+.hz{padding-top:72px;padding-bottom:16px}
+.hzv{overflow-x:auto;padding:6px 0 18px}
+.track{display:flex;gap:20px;width:max-content;padding-left:max(28px,calc((100vw - 1320px)/2 + 28px));padding-right:60px}
+.track .card{width:280px;flex:none}
+.cta{padding:80px 0 56px}
+.cta h2{font-size:clamp(44px,7vw,104px);line-height:.92;letter-spacing:-.06em;font-weight:800}
+.cta h2 span{color:var(--ac)}
+.cta .btn{margin-top:28px;padding:15px 28px;font-size:16px}
+footer{border-top:1px solid var(--ln);padding-top:44px;overflow:hidden}
+.fc{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:40px}
+.fc p{max-width:30ch;color:var(--mut)}
+.fc h4{font-size:13px;font-weight:500;color:var(--mut);margin-bottom:12px}
+.fc ul{list-style:none;padding:0;display:grid;gap:6px}
+.fc a{text-decoration:none}.fc a:hover{color:var(--ac)}
+.wm{font:800 clamp(80px,17vw,240px)/.8 "Geist";letter-spacing:-.07em;margin-top:28px;text-align:center;white-space:nowrap;user-select:none;color:var(--sf);-webkit-text-stroke:1.5px var(--ln)}
+.wm .c{display:inline-block}
+.fb{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:22px 0 30px;border-top:1px solid var(--ln);font-size:13.5px;color:var(--mut);position:relative;background:var(--bg)}
+.pt{position:fixed;left:-5px;top:-5px;width:10px;height:10px;border-radius:50%;z-index:150;pointer-events:none}
+.toast{position:fixed;left:0;right:0;margin-inline:auto;width:max-content;max-width:90%;bottom:calc(26px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);font-weight:600;padding:12px 20px;border-radius:99px;z-index:140;opacity:0;pointer-events:none}
+.shade{position:fixed;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .3s;z-index:90}
+.shade.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--bg);border-left:1px solid var(--ln);transform:translateX(104%);transition:transform .5s cubic-bezier(.2,.8,.2,1);z-index:91;display:flex;flex-direction:column;padding:calc(24px + env(safe-area-inset-top,0px)) 26px calc(24px + env(safe-area-inset-bottom,0px))}
+.drawer.on{transform:none}
+.dh{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+.dh h2{font-size:36px;font-weight:800}
+.lines{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+.ln2{display:grid;grid-template-columns:62px 1fr auto;gap:14px;align-items:center;background:var(--sf);border:1px solid var(--ln);border-radius:16px;padding:10px}
+.ln2 .th{height:62px;border-radius:12px;display:grid;place-items:center;font-size:30px}
+.ln2 b{font-weight:600;display:block;line-height:1.25}
+.q{display:flex;align-items:center;gap:10px;margin-top:4px;font-size:14px}
+.q button{width:24px;height:24px;border-radius:50%;border:1px solid var(--ln);background:var(--bg)}
+.tot{display:flex;justify-content:space-between;align-items:baseline;font:800 32px "Geist";letter-spacing:-.03em;padding:20px 0 14px}
+.co{width:100%;border:0;border-radius:14px;padding:16px;font-weight:700;background:var(--ac);color:var(--on-ac)}
+@media (max-width:1000px){
+ .links,.me{display:none}.burger{display:flex}.nav{padding-left:18px}.logo{margin-right:auto}
+ .hero{grid-template-columns:1fr;gap:10px}.vm{height:420px}.hl{padding:30px 0 0}
+ .shop{grid-template-columns:1fr}.side{position:static}.dl{flex-direction:row;overflow-x:auto}.dl button{flex:none;gap:8px;border:1px solid var(--ln)}
+ .stats{grid-template-columns:1fr 1fr}.fc{grid-template-columns:1fr 1fr}.fc>div:first-child{grid-column:1/-1}
+}
+@media (max-width:560px){.hm{gap:22px}.sec{padding-top:80px}.sbox.open{position:absolute;left:12px;right:12px;top:68px;width:auto!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="prog"></div><div id="cur"></div>
+<div id="ld"><i></i><i></i><b id="ldn">0</b></div>
+
+<header class="nav" id="nav">
+  <a class="logo" href="#top"><i></i>eshop</a>
+  <nav class="links" id="links" aria-label="Main"><span class="ind" id="ind"></span><a href="#top" class="on">Home</a><a href="#shop">Products</a><a href="#new">Just in</a><a href="#sell">Sell</a></nav>
+  <div class="act">
+    <div class="sbox" id="sbox"><button id="sbtn" aria-label="Search"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button><input id="nq" type="search" placeholder="Search the collection" aria-label="Search products"></div>
+    <button class="pb" aria-label="Saved items"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg><b id="wc">0</b></button>
+    <button class="pb" id="bagbtn">Bag<b id="bc">0</b></button>
+    <button class="av me" aria-label="Account: suyog">S</button>
+    <button class="pb" id="th" aria-label="Switch theme"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+    <button class="pb burger" id="bg" aria-label="Menu" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</header>
+<div class="mp" id="mp"><a href="#top">Home</a><a href="#shop">Products</a><a href="#new">Just in</a><a href="#sell">Sell</a></div>
+
+<main id="top">
+<div class="heroS">
+  <div class="orb o1" id="o1"></div><div class="orb o2" id="o2"></div><div class="orb o3" id="o3"></div>
+  <section class="hero wrap">
+    <div class="hl">
+      <span class="eb rv0"><i></i>A marketplace for everyday finds</span>
+      <h1 id="hl"><span class="ln">Find something</span><span class="ln">worth keeping.</span></h1>
+      <p class="sub rv0">Browse products from eshop sellers, then keep your picks in a bag that stays with your account.</p>
+      <form class="hs rv0" id="hf"><span class="hi" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><input id="hq" type="search" placeholder="Try “coffee”, “lamp” or “mug”" aria-label="Search the collection"><button class="btn" type="submit">Search</button></form>
+      <div class="qc rv0" id="qc"></div>
+      <div class="btns rv0"><a class="btn mag" href="#shop">Explore the collection</a><a class="btn o mag" href="#sell">Open your shop</a></div>
+      <div class="hm rv0"><div><b>10</b><span>products</span></div><div><b>11</b><span>departments</span></div><div><b>25%</b><span>top discount</span></div></div>
+    </div>
+    <div class="vm" id="vm" aria-hidden="true"><div class="col" id="c1"></div><div class="col" id="c2"></div></div>
+  </section>
+</div>
+
+<div class="tk" aria-hidden="true"><div id="tkt"></div></div>
+<section class="wrap"><div class="stats" id="stats"></div></section>
+
+<section class="sec wrap" id="shop">
+  <div class="sh"><h2 class="sp2">Featured products</h2><p class="rv" id="count"></p></div>
+  <div class="shop">
+    <aside class="side rv">
+      <input id="q" type="search" placeholder="Search the collection" aria-label="Search products">
+      <div><h4>Departments</h4><div class="dl" id="dl"></div></div>
+      <div><h4>Sort by</h4><select id="so" aria-label="Sort products"><option value="f">Featured</option><option value="a">Price: low to high</option><option value="d">Price: high to low</option><option value="s">Biggest discount</option></select></div>
+    </aside>
+    <div class="grid" id="grid"></div>
+  </div>
+</section>
+
+<section class="st wrap"><p id="stmt">Great shopping is quiet. It’s the page that never stutters, the price that’s honest, and the bag that remembers what you kept.</p></section>
+
+<section class="hz" id="new">
+  <div class="wrap"><div class="sh"><h2 class="sp2">Just in</h2><p class="rv">The newest arrivals. Keep scrolling to browse them.</p></div></div>
+  <div class="hzv" id="hzv"><div class="track" id="track"></div></div>
+</section>
+
+<section class="cta wrap" id="sell">
+  <span class="sm">Have something to sell?</span>
+  <h2>Let’s open<br><span>your shop.</span></h2>
+  <a class="btn mag" href="#">Open your shop</a>
+</section>
+</main>
+
+<footer><div class="wrap">
+  <div class="fc">
+    <div><h3 style="font-size:32px;margin-bottom:10px">eshop</h3><p>Thoughtful finds, everyday. A marketplace for things worth keeping.</p></div>
+    <div><h4>Pages</h4><ul><li><a href="#top">Home</a></li><li><a href="#shop">Products</a></li><li><a href="#new">Just in</a></li><li><a href="#sell">Sell</a></li></ul></div>
+    <div><h4>Account</h4><ul><li><a href="#">Saved items</a></li><li><a href="#" id="fbag">Your bag</a></li><li><a href="#">Sign out</a></li></ul></div>
+  </div>
+  <div class="wm" id="wm" aria-hidden="true">eshop</div>
+  <div class="fb"><span>© 2026 eshop</span><span>Prices shown in the catalog currency.</span></div>
+</div></footer>
+
+<div class="toast" id="toast" role="status"></div>
+<div class="shade" id="shade"></div>
+<aside class="drawer" id="drawer" aria-label="Your bag">
+  <div class="dh"><h2>Your bag</h2><button class="pb" id="close">Close</button></div>
+  <div class="lines" id="lines"></div>
+  <div class="tot"><span>Total</span><span id="tot">$0</span></div>
+  <button class="co">Checkout</button>
+</aside>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script>
+var P=[
+{n:"E2E Test Product",c:"Beverages",s:"Soft Drinks",p:100,o:150,r:0,e:"🧃",k:4},
+{n:"Phase 5B test drink",c:"Beverages",s:"Soft Drinks",p:15,o:20,r:5,e:"🥤",k:3},
+{n:"T-Shirt",c:"Accessories",s:"Bags",p:100,r:0,e:"👕",k:1,out:1},
+{n:"Pepsi",c:"Kitchen",s:"Coffee & Tea",p:15,o:20,r:4.9,e:"🍋",k:1},
+{n:"Botanical Hand Cream Duo",c:"Personal Care",s:"Hand Care",p:16,o:21,r:0,e:"🧴",k:4},
+{n:"Pour-Over Coffee Set",c:"Kitchen",s:"Coffee & Tea",p:34,o:45,r:0,e:"☕",k:2},
+{n:"Linen Cushion Cover",c:"Home & Living",s:"Soft Furnishings",p:22,o:29,r:0,e:"🛋️",k:6},
+{n:"Rechargeable Table Lamp",c:"Home & Living",s:"Lighting",p:42,o:56,r:0,e:"💡",k:5},
+{n:"Canvas Market Tote",c:"Accessories",s:"Bags",p:26,o:34,r:0,e:"👜",k:2},
+{n:"Everyday Stoneware Mug",c:"Home & Living",s:"Drinkware",p:18,o:24,r:0,e:"🫖",k:3}];
+var cats=["All products"].concat(P.map(function(x){return x.c}).filter(function(v,i,a){return a.indexOf(v)==i}));
+var cur=cats[0],wish=0,bag={},G=!!window.gsap&&!matchMedia("(prefers-reduced-motion: reduce)").matches;
+function $(i){return document.getElementById(i)}
+function esc(s){return s.replace(/&/g,"&amp;")}
+function find(n){return P.filter(function(x){return x.n==n})[0]}
+function pct(x){return x.o?Math.round((1-x.p/x.o)*100):0}
+function toShop(){$("shop").scrollIntoView({behavior:"smooth"})}
+function card(x){
+  return '<article class="card"><div class="ph" style="background:var(--k'+x.k+')"><span class="em">'+x.e+'</span><span class="tg l">'+(x.out?"Sold out":"In stock")+'</span>'+(pct(x)?'<span class="tg r">'+pct(x)+'% off</span>':'')+(x.out?'<div class="sold">Sold out</div>':'')+
+  '<button class="qa" data-n="'+esc(x.n)+'"'+(x.out?' disabled':'')+'>Add to bag</button><button class="hrt" aria-pressed="false" aria-label="Save '+esc(x.n)+'"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></button></div>'+
+  '<div class="bd"><span class="cat">'+esc(x.c)+' / '+esc(x.s)+'</span><h3>'+esc(x.n)+'</h3>'+
+  '<div class="pr"><b>$'+x.p+'</b>'+(x.o?'<s>$'+x.o+'</s>':'')+(x.r?'<em>★ '+x.r.toFixed(1)+'</em>':'')+'</div></div></article>'}
+function tilt(){
+  if(!G)return;
+  $("grid").querySelectorAll(".card").forEach(function(c){
+    c.onmousemove=function(e){var r=c.getBoundingClientRect(),px=(e.clientX-r.left)/r.width-.5,py=(e.clientY-r.top)/r.height-.5;gsap.to(c,{rotationY:px*8,rotationX:-py*8,y:-5,transformPerspective:900,duration:.4,ease:"power2.out"})};
+    c.onmouseleave=function(){gsap.to(c,{rotationX:0,rotationY:0,y:0,duration:.7,ease:"power3.out"})}})}
+function draw(first){
+  var q=$("q").value.toLowerCase(),so=$("so").value;
+  var r=P.filter(function(x){return (cur==cats[0]||x.c==cur)&&(x.n+x.c+x.s).toLowerCase().indexOf(q)>-1});
+  if(so=="a")r.sort(function(a,b){return a.p-b.p});if(so=="d")r.sort(function(a,b){return b.p-a.p});if(so=="s")r.sort(function(a,b){return pct(b)-pct(a)});
+  $("count").textContent=r.length+" items in "+cur.toLowerCase();
+  $("grid").innerHTML=r.length?r.map(card).join(""):'<p class="empty">No products match. Pick another department or clear the search.</p>';
+  tilt();if(!G)return;
+  var cs=$("grid").querySelectorAll(".card");
+  if(first){gsap.set(cs,{opacity:0,y:60});ScrollTrigger.batch(cs,{start:"top 92%",once:true,onEnter:function(b){gsap.to(b,{opacity:1,y:0,duration:.9,stagger:.09,ease:"power3.out"})}})}
+  else gsap.fromTo(cs,{opacity:0,y:26,scale:.97},{opacity:1,y:0,scale:1,duration:.55,stagger:.06,ease:"power3.out",onComplete:function(){ScrollTrigger.refresh()}});
+}
+function tabs(){$("dl").innerHTML=cats.map(function(c){var n=c==cats[0]?P.length:P.filter(function(x){return x.c==c}).length;return '<button aria-pressed="'+(c==cur)+'">'+c+'<em>'+n+'</em></button>'}).join("")}
+function setCat(i){cur=cats[i];tabs();draw()}
+function setQ(v,go){$("q").value=v;$("nq").value=v;$("hq").value=v;draw();if(go)toShop()}
+$("dl").onclick=function(e){var b=e.target.closest("button");if(b)setCat([].indexOf.call(b.parentNode.children,b))};
+$("q").oninput=function(){setQ(this.value)};$("so").onchange=function(){draw()};
+$("nq").oninput=function(){setQ(this.value)};
+$("nq").onkeydown=function(e){if(e.key=="Enter")toShop()};
+$("hq").oninput=function(){setQ(this.value)};
+$("hf").onsubmit=function(e){e.preventDefault();toShop()};
+$("qc").innerHTML=cats.slice(1,6).map(function(c,i){return '<button data-i="'+(i+1)+'">'+c+'</button>'}).join("");
+$("qc").onclick=function(e){var b=e.target.closest("button");if(b){setCat(+b.dataset.i);toShop()}};
+/* hero tiles, ticker, stats */
+function tile(x){return '<div class="tl" style="background:var(--k'+x.k+')"><span class="em">'+x.e+'</span><div><b>'+esc(x.n)+'</b><br><span>$'+x.p+(pct(x)?' · '+pct(x)+'% off':'')+'</span></div></div>'}
+var A=[P[3],P[5],P[7],P[9],P[8]],B=[P[1],P[6],P[4],P[2],P[0]];
+$("c1").innerHTML=(A.concat(A)).map(tile).join("");$("c2").innerHTML=(B.concat(B)).map(tile).join("");
+var tw=["Beverages","Snacks","Groceries","Electronics","Home & Living","Kitchen","Accessories","Personal Care","Fashion","Sports & Fitness"].map(function(s){return "<span>"+s+"</span>"}).join("");
+$("tkt").innerHTML=tw;$("tkt").parentNode.appendChild($("tkt").cloneNode(true));
+var sd=[[P.length,"Products in the catalog"],[11,"Departments"],[P.filter(pct).length,"Products on sale"],[25,"Biggest discount, %"]];
+$("stats").innerHTML=sd.map(function(s){return '<div class="rv"><b data-to="'+s[0]+'">'+s[0]+'</b><span class="sm">'+s[1]+'</span></div>'}).join("");
+$("track").innerHTML=P.slice().reverse().slice(0,8).map(card).join("");
+/* bag */
+function cart(){
+  var n=0,t=0,h="";
+  Object.keys(bag).forEach(function(k){var x=find(k),q=bag[k];n+=q;t+=q*x.p;
+    h+='<div class="ln2"><div class="th" style="background:var(--k'+x.k+')">'+x.e+'</div><div><b>'+esc(k)+'</b><div class="q"><button data-m="-1" data-n="'+esc(k)+'" aria-label="Fewer">−</button>'+q+'<button data-m="1" data-n="'+esc(k)+'" aria-label="More">+</button></div></div><b>$'+q*x.p+'</b></div>'});
+  $("lines").innerHTML=h||'<p class="sm">Your bag is empty. Add something worth keeping.</p>';
+  $("tot").textContent="$"+t;$("bc").textContent=n;
+}
+function drawer(on){$("drawer").classList.toggle("on",on);$("shade").classList.toggle("on",on);if(on&&G)gsap.from(".ln2",{y:24,opacity:0,stagger:.07,delay:.15,duration:.5,ease:"power3.out"})}
+function toast(m){if(!G)return;var t=$("toast");t.textContent=m;gsap.killTweensOf(t);gsap.fromTo(t,{y:30,opacity:0},{y:0,opacity:1,duration:.4,ease:"back.out(2)"});gsap.to(t,{y:20,opacity:0,delay:1.8,duration:.35})}
+function burst(x,y,col){
+  if(!G)return;
+  for(var i=0;i<14;i++){var d=document.createElement("i"),a=i/14*Math.PI*2+Math.random()*.4,r=40+Math.random()*50;
+    d.className="pt";d.style.background=col;document.body.appendChild(d);
+    gsap.fromTo(d,{x:x,y:y,scale:1},{x:x+Math.cos(a)*r,y:y+Math.sin(a)*r,scale:0,duration:.7+Math.random()*.3,ease:"power3.out",onComplete:function(){this.targets()[0].remove()}})}}
+function fly(btn,name){
+  cart();toast("Added to bag: "+name);if(!G)return;
+  var a=btn.getBoundingClientRect(),b=$("bagbtn").getBoundingClientRect(),d=document.createElement("i");
+  d.className="pt";d.style.cssText+="width:16px;height:16px;left:-8px;top:-8px;background:var(--ac)";document.body.appendChild(d);
+  burst(a.left+a.width/2,a.top+a.height/2,"var(--ac)");
+  gsap.fromTo(d,{x:a.left+a.width/2,y:a.top+a.height/2,scale:1.4},{x:b.left+b.width/2,y:b.top+b.height/2,scale:.4,duration:.8,ease:"power2.in",onComplete:function(){d.remove();gsap.fromTo("#bc",{scale:1.9},{scale:1,duration:.7,ease:"elastic.out(1,.4)"});gsap.fromTo("#bagbtn",{rotate:-8},{rotate:0,duration:.6,ease:"elastic.out(1,.3)"})}});
+}
+function act(e){var b=e.target.closest("button");if(!b)return;
+  if(b.classList.contains("qa")&&!b.disabled){bag[b.dataset.n]=(bag[b.dataset.n]||0)+1;fly(b,b.dataset.n)}
+  if(b.classList.contains("hrt")){var on=b.getAttribute("aria-pressed")=="true";b.setAttribute("aria-pressed",!on);wish+=on?-1:1;$("wc").textContent=wish;
+    if(G&&!on){var r=b.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2,"var(--pk)");gsap.fromTo(b,{scale:1.6},{scale:1,duration:.6,ease:"back.out(3)"})}}}
+$("grid").onclick=act;$("track").onclick=act;
+$("lines").onclick=function(e){var b=e.target.closest("button");if(!b)return;var k=b.dataset.n;bag[k]+=+b.dataset.m;if(bag[k]<1)delete bag[k];cart()};
+$("bagbtn").onclick=function(){drawer(true)};$("close").onclick=$("shade").onclick=function(){drawer(false)};
+$("fbag").onclick=function(e){e.preventDefault();drawer(true)};
+document.onkeydown=function(e){if(e.key=="Escape"){drawer(false);mpanel(false)}};
+/* mobile menu + nav search */
+var mo=false;function mpanel(on){mo=on;$("mp").classList.toggle("on",on);$("bg").setAttribute("aria-expanded",on);$("bg").innerHTML=on?'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>':'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';if(on&&G)gsap.from("#mp a",{y:20,opacity:0,stagger:.06,duration:.45,ease:"power3.out"})}
+$("bg").onclick=function(){mpanel(!mo)};$("mp").onclick=function(e){if(e.target.closest("a"))mpanel(false)};
+var so_=false;
+$("sbtn").onclick=function(){so_=!so_;var w=innerWidth<=560?"auto":240;$("sbox").classList.toggle("open",so_);
+  if(G&&innerWidth>560)gsap.to("#sbox",{width:so_?240:42,duration:.5,ease:"power3.inOut"});else $("sbox").style.width=so_?w:"";
+  if(so_)setTimeout(function(){$("nq").focus()},200)};
+$("th").onclick=function(){var d=document.documentElement;d.dataset.theme=d.dataset.theme=="dark"?"light":"dark"};
+tabs();draw(true);cart();
+
+/* animation */
+function split(el){el.innerHTML=el.textContent.trim().split(" ").map(function(w){return '<span class="w"><span class="i">'+w+'</span></span>'}).join("")}
+if(!G){$("ld").style.display="none"}
+else{
+  gsap.registerPlugin(ScrollTrigger);
+  document.querySelectorAll("#hl .ln,.sp2").forEach(split);
+  var wm=$("wm");wm.innerHTML=wm.textContent.split("").map(function(c){return '<span class="c">'+c+'</span>'}).join("");
+  var o={v:0},tl=gsap.timeline();
+  tl.to(o,{v:100,duration:1.4,ease:"power2.inOut",onUpdate:function(){$("ldn").textContent=Math.round(o.v)}})
+    .to("#ldn",{opacity:0,duration:.25},"+=.1")
+    .to("#ld i:first-child",{yPercent:-100,duration:.9,ease:"power4.inOut"})
+    .to("#ld i:nth-child(2)",{yPercent:100,duration:.9,ease:"power4.inOut"},"<")
+    .from("#nav",{y:-90,opacity:0,duration:1,ease:"power4.out"},"-=.45")
+    .from("#nav .logo,#nav .links a,#nav .act>*",{y:-14,opacity:0,duration:.6,stagger:.05,ease:"power3.out"},"-=.7")
+    .from(".eb",{y:20,opacity:0,duration:.7,ease:"power3.out"},"-=.7")
+    .from("#hl .i",{yPercent:118,rotate:4,duration:1.15,stagger:.09,ease:"power4.out"},"-=.5")
+    .from(".rv0:not(.eb)",{y:30,opacity:0,duration:.8,stagger:.09,ease:"power3.out"},"-=.8")
+    .from(".tl",{y:90,opacity:0,scale:.92,duration:1.1,stagger:.06,ease:"power3.out"},"-=1.3");
+  setTimeout(function(){if(tl.progress()<1)tl.progress(1)},7000);
+  /* orbs */
+  [["#o1",60,40,9],["#o2",-50,30,11],["#o3",40,-30,13]].forEach(function(a){gsap.to(a[0],{x:a[1],y:a[2],duration:a[3],yoyo:true,repeat:-1,ease:"sine.inOut"})});
+  gsap.to(".orb",{yPercent:20,ease:"none",scrollTrigger:{trigger:".heroS",start:"top top",end:"bottom top",scrub:true}});
+  /* columns */
+  gsap.to("#c1",{yPercent:-50,duration:36,repeat:-1,ease:"none"});
+  gsap.fromTo("#c2",{yPercent:-50},{yPercent:0,duration:36,repeat:-1,ease:"none"});
+  var vx=gsap.quickTo("#vm","x",{duration:.9,ease:"power3"});
+  document.querySelector(".hero").addEventListener("mousemove",function(e){vx(-(e.clientX/innerWidth-.5)*26)});
+  /* nav indicator + active section */
+  var lk=[].slice.call(document.querySelectorAll("#links a")),ind=$("ind"),act_=lk[0];
+  function mv(a,fast){var l=a.offsetLeft,w=a.offsetWidth;gsap.to(ind,{x:l,width:w,opacity:1,duration:fast?0:.45,ease:"power3.out"})}
+  lk.forEach(function(a){a.addEventListener("mouseenter",function(){mv(a)});a.addEventListener("focus",function(){mv(a)})});
+  $("links").addEventListener("mouseleave",function(){mv(act_)});
+  ["top","shop","new","sell"].forEach(function(id,i){ScrollTrigger.create({trigger:"#"+id,start:"top 55%",end:"bottom 55%",onToggle:function(s){if(s.isActive){lk.forEach(function(a){a.classList.remove("on")});lk[i].classList.add("on");act_=lk[i];mv(act_)}}})});
+  addEventListener("load",function(){mv(act_,true)});setTimeout(function(){mv(act_,true)},300);
+  ScrollTrigger.create({start:60,end:"max",onToggle:function(s){$("nav").classList.toggle("sc",s.isActive)}});
+  gsap.to("#prog",{scaleX:1,ease:"none",scrollTrigger:{start:0,end:"max",scrub:.3}});
+  /* marquee reacts to scroll */
+  var mq=gsap.to(".tk>div",{xPercent:-100,repeat:-1,duration:36,ease:"none"});
+  ScrollTrigger.create({start:0,end:"max",onUpdate:function(s){gsap.to(mq,{timeScale:Math.min(6,1+Math.abs(s.getVelocity())/350)*(s.direction<0?-1:1),duration:.2,overwrite:true});gsap.to(mq,{timeScale:1,duration:1.2,delay:.2,overwrite:false})}});
+  /* reveals */
+  ScrollTrigger.batch(".rv",{start:"top 90%",once:true,onEnter:function(b){gsap.from(b,{y:50,opacity:0,duration:.9,stagger:.1,ease:"power3.out"})}});
+  document.querySelectorAll(".sp2").forEach(function(h){gsap.from(h.querySelectorAll(".i"),{yPercent:115,rotate:3,duration:1,stagger:.07,ease:"power4.out",scrollTrigger:{trigger:h,start:"top 88%",once:true}})});
+  document.querySelectorAll("[data-to]").forEach(function(el){var q={v:0};el.textContent="0";
+    ScrollTrigger.create({trigger:el,start:"top 92%",once:true,onEnter:function(){gsap.to(q,{v:+el.dataset.to,duration:1.6,ease:"power2.out",onUpdate:function(){el.textContent=Math.round(q.v)}})}})});
+  var st=$("stmt");st.innerHTML=st.textContent.split(" ").map(function(w){return '<span class="sp">'+w+'</span>'}).join(" ");
+  gsap.fromTo(".sp",{opacity:.14},{opacity:1,stagger:.12,ease:"none",scrollTrigger:{trigger:"#stmt",start:"top 80%",end:"bottom 48%",scrub:true}});
+  ScrollTrigger.matchMedia({"(min-width: 900px)":function(){
+    var tr=$("track"),v=$("hzv");v.style.overflow="hidden";
+    var dist=function(){return Math.max(0,tr.scrollWidth-innerWidth)};
+    gsap.to(tr,{x:function(){return -dist()},ease:"none",scrollTrigger:{trigger:"#new",pin:true,scrub:.8,start:"top top",end:function(){return "+="+dist()},invalidateOnRefresh:true,anticipatePin:1}});
+    gsap.from("#track .card",{y:70,rotate:3,opacity:0,stagger:.07,duration:.9,ease:"power3.out",scrollTrigger:{trigger:"#new",start:"top 70%",once:true}});
+    return function(){v.style.overflow=""}}});
+  gsap.from(".cta h2,.cta .btn,.cta .sm",{y:60,opacity:0,stagger:.12,duration:1,ease:"power3.out",scrollTrigger:{trigger:".cta",start:"top 75%",once:true}});
+  gsap.from(".wm .c",{yPercent:110,duration:1.2,stagger:.08,ease:"power4.out",scrollTrigger:{trigger:"#wm",start:"top 95%",once:true}});
+  /* magnetic buttons */
+  document.querySelectorAll(".mag").forEach(function(el){
+    el.addEventListener("mousemove",function(e){var r=el.getBoundingClientRect();gsap.to(el,{x:(e.clientX-r.left-r.width/2)*.28,y:(e.clientY-r.top-r.height/2)*.4,duration:.3})});
+    el.addEventListener("mouseleave",function(){gsap.to(el,{x:0,y:0,duration:.8,ease:"elastic.out(1,.4)"})})});
+  /* cursor ring */
+  if(matchMedia("(hover:hover)").matches){
+    var cx=gsap.quickTo("#cur","x",{duration:.28,ease:"power3"}),cy=gsap.quickTo("#cur","y",{duration:.28,ease:"power3"});
+    addEventListener("mousemove",function(e){cx(e.clientX);cy(e.clientY);gsap.to("#cur",{opacity:1,duration:.3,overwrite:"auto"})});
+    document.addEventListener("mouseover",function(e){var h=e.target.closest("a,button,.card,input");gsap.to("#cur",{scale:h?1.7:1,backgroundColor:h?"rgba(67,56,202,.12)":"rgba(67,56,202,0)",duration:.3})});
+  }
+}
+</script>
+</body>
+</html>
